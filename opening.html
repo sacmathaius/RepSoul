@@ -332,10 +332,25 @@
           animation: none !important;
         }
       }
+      main > #theme {
+        position: absolute;
+        z-index: 3;
+        top: max(10px,env(safe-area-inset-top));
+        right: 12px;
+        font-size: 13px;
+        color: #dcc79c;
+      }
+      #theme {min-height:44px;min-width:72px}
+      header {gap:4px;flex-wrap:wrap}
+      #place {font-size:11px;letter-spacing:.5px}
+      #start.tolling {animation: toll 2.95s both}
+      #start.tolling span {visibility:hidden}
+      @keyframes toll {0%,65% {opacity:1} 100% {opacity:0}}
     </style>
   </head>
   <body>
     <main>
+      <button id="theme" aria-label="Opening music" aria-pressed="true">Music on</button>
       <button id="start" aria-label="RepSoul. Tap to begin">
         <canvas id="logo" width="790" height="401">RepSoul</canvas
         ><span>▸ Tap to begin</span>
@@ -385,6 +400,6 @@
         </section>
       </div>
     </main>
-    <script src="opening.js"></script>
+    <script src="opening.js?v=gl05"></script>
   </body>
 </html>

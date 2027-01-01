@@ -164,7 +164,85 @@ function landscape(ms) {
     );
   }
 }
+// First Light plays once per opening. Unlock audio inside the user's tap.
+const musicButton = el("theme");
+let musicOn = true, themeContext, themeSource, themeGain, themeBuffer, themeLoad;
+let generation = 0, offset = 0, started = 0, finished = false, failed = false;
+try { musicOn = localStorage.getItem("rs-opening-music") !== "off"; } catch {}
+function loadTheme() {
+  return themeLoad ??= fetch("first-light.mp3?v=gl05")
+    .then(response => {
+      if (!response.ok) throw Error("Opening audio unavailable");
+      return response.arrayBuffer();
+    }).catch(error => { themeLoad = null; throw error; });
+}
+function musicLabel() {
+  musicButton.textContent = failed ? "Retry music" : musicOn ? "Music on" : "Music off";
+  musicButton.setAttribute("aria-pressed",String(musicOn && !failed));
+}
+function stopTheme(reset = false) {
+  generation++;
+  if (themeSource) {
+    const t = themeContext.currentTime;
+    offset += Math.max(0,t-started);
+    themeGain.gain.setTargetAtTime(0,t,.04);
+    themeSource.onended = null;
+    themeSource.stop(t+.2);
+    themeSource = null;
+  }
+  if (reset) { offset = 0; finished = false; failed = false; musicLabel(); }
+}
+async function startTheme() {
+  if (!musicOn || finished || themeSource || document.hidden ||
+      !["bell","chapter","story"].includes(phase)) return;
+  const token = ++generation;
+  try {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    themeContext ??= new Context();
+    const ctx = themeContext;
+    if (ctx.state !== "running") await ctx.resume();
+    if (token !== generation) return;
+    if (!themeBuffer) {
+      const bytes = await loadTheme();
+      if (token !== generation) return;
+      themeBuffer = await ctx.decodeAudioData(bytes.slice(0));
+    }
+    if (token !== generation || offset >= themeBuffer.duration) return;
+    themeSource = ctx.createBufferSource();
+    themeSource.buffer = themeBuffer;
+    themeGain = ctx.createGain();
+    themeSource.connect(themeGain);
+    themeGain.connect(ctx.destination);
+    themeSource.onended = () => { finished = true; themeSource = null; };
+    started = ctx.currentTime;
+    themeSource.start(started,offset);
+  } catch {
+    if (generation !== token) return;
+    themeSource = null;
+    themeLoad = null;
+    failed = true;
+    musicLabel();
+  }
+}
+musicButton.onclick = () => {
+  musicOn = failed || !musicOn;
+  failed = false;
+  musicLabel();
+  try { localStorage.setItem("rs-opening-music",musicOn?"on":"off"); } catch {}
+  if (musicOn) startTheme(); else stopTheme();
+};
+musicLabel();
+if (musicOn) loadTheme().catch(()=>{});
+document.addEventListener("visibilitychange",()=>document.hidden ? stopTheme() : startTheme());
+window.addEventListener("pagehide",()=>stopTheme());
+
 function go(next) {
+  if (next === "start" || next === "picker") stopTheme(true);
+  musicButton.hidden = next === "picker" || next === "ending";
+  if (next === "story") el("skip").before(musicButton);
+  else el("start").before(musicButton);
+  el("start").classList.remove("tolling");
+  el("chapter").style.animation = "";
   phase = next;
   clearTimeout(titleTimer);
   clearInterval(letterTimer);
@@ -183,7 +261,16 @@ function go(next) {
 }
 let shown = 0;
 function begin() {
+  if (phase === "bell") return chapterTitle();
   if (phase !== "start") return;
+  phase = "bell";
+  startTheme();
+  if (still || !musicOn) return chapterTitle();
+  el("start").classList.add("tolling");
+  titleTimer = setTimeout(chapterTitle, 2950);
+}
+function chapterTitle() {
+  if (phase !== "bell") return;
   shown = performance.now();
   go("chapter");
   titleTimer = setTimeout(openStory, still ? 2100 : 5000);
@@ -323,7 +410,7 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   e.preventDefault();
-  if (phase === "start") begin();
+  if (phase === "start" || phase === "bell") begin();
   else if (phase === "chapter") openStory();
   else if (phase === "story") advance();
 });
