@@ -708,3 +708,30 @@ article li {
     opacity: 0;
   }
 }
+#schedule {
+  border: 1px solid var(--line);
+  margin: 20px 0 0;
+  padding: 12px;
+  min-width: 0;
+}
+#schedule legend,
+#clearRest {
+  font: 700 14px monospace;
+  color: var(--gold);
+}
+#restHint {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 4px 0 10px;
+}
+#restHint.conflict {
+  color: #ffbe95;
+}
+#schedule label:has(:disabled) {
+  color: #98a6bf;
+  cursor: default;
+}
+#clearRest {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

@@ -13,7 +13,19 @@ with sync_playwright() as p:
  tap=lambda s:t.get_by_text(s,exact=True).first.click()
  ev=t.evaluate
  t.goto(url);click('#start');click('#chapter');click('#chapter');click('#skip');tap('Knight');click('#choose');click('#realm')
- t.fill('#alias','Test');t.select_option('#freq','5');t.select_option('#plan','PPL + Upper / Lower');tap('Enter the realm')
+ t.fill('#alias','Test');t.select_option('#freq','5');t.select_option('#plan','PPL + Upper / Lower')
+ rest=t.locator('input[name=rest]')
+ for n in range(1,8):
+  t.select_option('#freq',str(n))
+  assert t.locator('input[name=rest]:disabled').count()==(7 if n==7 else 0)
+  for i in range(7-n):rest.nth(i).check()
+  assert t.locator('input[name=rest]:disabled').count()==n
+  if n<7:click('#clearRest')
+ t.select_option('#freq','5');rest.first.check();rest.last.check()
+ t.select_option('#freq','6');tap('Enter the realm')
+ assert ev("document.activeElement.id==='restHint' && $('alias').value==='Test'")
+ assert 'Uncheck 1' in t.inner_text('#restHint')
+ click('#clearRest');t.select_option('#freq','5');tap('Enter the realm')
  tap('Begin your first battle');t.fill('#w-name','Arnold');click('.hit')
  click('.unit');t.fill('[aria-label="lb 1"]','25');t.fill('[aria-label="reps 1"]','12');click('.set button')
  tap('+ Set');t.fill('[aria-label="lb 2"]','30');t.fill('[aria-label="reps 2"]','8');t.locator('.set button[aria-label="Complete set"]').last.click()

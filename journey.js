@@ -115,9 +115,9 @@ function setup() {
         Array.from({ length: 24 }, (_, i) => i),
         p.reset ?? 4,
       ) +
-      "<p>Scheduled rest days</p>" +
+      '<fieldset id="schedule"><legend>Scheduled rest days · optional</legend><p id="restHint" role="status" tabindex="-1"></p>' +
       checks("rest", weekdays, p.rest || []) +
-      "<p>Equipment · leave blank for all</p>" +
+      '<button type="button" id="clearRest">Clear rest days</button></fieldset><p>Equipment · leave blank for all</p>' +
       checks("kit", kit, p.kit || []) +
       field(
         "avoid",
@@ -135,11 +135,46 @@ function setup() {
       (p.sound ? "checked" : "") +
       '>Sound effects</label><button class="primary">Enter the realm</button></form>',
   );
+  const boxes = [...$("schedule").querySelectorAll("input")];
+  function updateSchedule() {
+    const limit = 7 - Number($("freq").value);
+    const selected = boxes.filter((box) => box.checked).length;
+    const extra = selected - limit;
+    for (const box of boxes) box.disabled = !box.checked && extra >= 0;
+    $("clearRest").hidden = !selected;
+    $("restHint").classList.toggle("conflict", extra > 0);
+    $("restHint").textContent =
+      extra > 0
+        ? "Uncheck " +
+          extra +
+          (extra === 1 ? " rest day" : " rest days") +
+          " or lower your weekly training goal."
+        : limit === 0
+          ? "Training 7 days leaves no fixed rest days. Lower your weekly goal to reserve one."
+          : selected +
+            " of " +
+            limit +
+            " selected. " +
+            (selected === limit
+              ? "Uncheck a day to swap it."
+              : "Leave blank for a flexible schedule.");
+    return extra <= 0;
+  }
+  $("freq").onchange = updateSchedule;
+  $("schedule").onchange = updateSchedule;
+  $("clearRest").onclick = () => {
+    boxes.forEach((box) => (box.checked = false));
+    updateSchedule();
+  };
+  updateSchedule();
   $("setup").onsubmit = (e) => {
     e.preventDefault();
     const rest = checked("rest", weekdays);
-    if (rest.length + Number($("freq").value) > 7)
-      return alert("Leave enough days open for your goal.");
+    if (!updateSchedule()) {
+      $("restHint").focus();
+      $("schedule").scrollIntoView({ block: "center" });
+      return;
+    }
     hero = classes.indexOf($("class").value);
     goal = +$("freq").value;
     profile = {
