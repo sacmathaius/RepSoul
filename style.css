@@ -62,3 +62,11 @@ dialog::backdrop{background:#030817bc}
 .map img.on{clip-path:none;mask-image:radial-gradient(ellipse 24% 23% at var(--x) var(--y),black 52%,transparent 98%);-webkit-mask-image:radial-gradient(ellipse 24% 23% at var(--x) var(--y),black 52%,transparent 98%)}
 .map img.lit{mask-image:radial-gradient(ellipse 60% 45% at 46% 94%,black 58%,transparent 99%);-webkit-mask-image:radial-gradient(ellipse 60% 45% at 46% 94%,black 58%,transparent 99%)}
 .map.restored img{filter:none}.map.restored .pin.active:before{opacity:.65}
+
+.field{display:block;margin-top:10px;font:700 12px monospace;color:var(--pale)}
+.field input{display:block;width:100%;min-height:44px;margin-top:5px;padding:8px;font:16px system-ui;color:var(--cream);background:#0b1024;border:1px solid var(--line)}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fields .field{display:flex;flex-direction:column;justify-content:flex-end}
+.quest span{flex:1;overflow-wrap:anywhere}
+.quest small{display:block;margin-top:5px}
+.quest .close{float:none}

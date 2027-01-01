@@ -15,14 +15,14 @@ function portraits(){
  g.drawImage(faces,[74,244,419,64,244,419][i],i<3?345:592,i===0?134:152,164,0,0,152,164)
  })
 }
-let stage=0,choice='',page=0,land='port',timer=0
+let stage=0,choice='',page=0,land='port',timer=0,log=[],saved=true
 const steps=[
  ['Chapter I · Winter Arc','The last spark','Alan has been away for seven days. His 24-day flame is fading. Tomorrow, one ember will be left for the guild.','Advance to day 8'],
  ['Day 8 · Alan’s sanctuary','A fallen ember','Alan’s flame has gone quiet. One guild member can claim his ember. His Souls and progress stay safe.','Claim Alan’s ember'],
- ['Glowing ember · Claimed','The ember is yours','Complete your next planned workout to activate the ember and reopen the Blacksmith.','Simulate workout'],
+ ['Glowing ember · Claimed','The ember is yours','Complete your next planned workout to activate the ember and reopen the Blacksmith.','Log my workout'],
  ['Third workout · +100 Souls','The forge is burning','The Blacksmith is back. Your guild carries 50 bonus damage into June. Alan is ready to return.','Simulate Alan’s return'],
  ['Companion returned','The fire remembers','Alan’s comeback restores the Guild Hall. Jump to June to see how the whole guild fights the same king.','Jump to June'],
- ['June · Day 1 of 7','The final gate opens','Five seals have fallen. The ember deals 50 opening damage. Complete your share of the weekly plan to strike.','Complete my plan'],
+ ['June · Day 1 of 7','The final gate opens','Five seals have fallen. The ember deals 50 opening damage. Complete your share of the weekly plan to strike.','Log my workout'],
  ['June · Day 3 of 7','The king staggers','You dealt 100 damage. Joel trains three days a week. Finishing his plan counts just as much as yours.','Complete Joel’s plan'],
  ['June · Day 7 of 7','One last strike','Joel dealt 100 damage. Alan stands beside you again. His final workout can finish the fight.','Complete Alan’s plan'],
  ['Chapter I · Complete','Frostgate stands','Six months ago, you fell alone. Today you returned with an army. The kingdom is restored.','Play again']
@@ -41,14 +41,45 @@ const places=[
  ['Training',21,85,()=>true,'','Two workouts are complete at the start of this demo. The next one lights the forge.'],
  ['Shrine',80,84,()=>stage>=5||(choice==='offer'&&stage>=3),'Offer an ember for early access, or wait until June.','Your companions have etched their names in stone.']
 ]
+const KEY='repsoul-v1'
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify({stage,choice,land,log}));saved=true}catch(e){saved=false}
+}
+function load(){
+ try{
+  const d=JSON.parse(localStorage.getItem(KEY))
+  if(!d)return
+  if(Array.isArray(d.log))log=d.log.filter(w=>w&&typeof w.name==='string')
+  if(d.land==='forest')land='forest'
+  const ok=Object.keys(routes).includes(d.choice)
+  if(Number.isInteger(d.stage)&&d.stage>=0&&d.stage<steps.length&&(d.stage<2||ok)){stage=d.stage;choice=stage>=2?d.choice:''}
+ }catch(e){saved=false}
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const myTurn=()=>stage===2||stage===5
+const field=(id,label,attrs)=>'<label class="field">'+label+'<input id="'+id+'" '+attrs+'></label>'
+function logForm(story){
+ popup(story?'Your turn':'Workout log','Log a workout','<form onsubmit="saveWorkout(event,'+story+')">'+field('w-name','Exercise','required maxlength="60" pattern=".*\\S.*" placeholder="Squat"')+'<div class="fields">'+field('w-sets','Sets','type="number" inputmode="numeric" required min="1" max="99"')+field('w-reps','Reps','type="number" inputmode="numeric" required min="1" max="999"')+field('w-kg','Weight (kg)','type="number" inputmode="decimal" min="0" max="999" step="any"')+'</div><button class="primary">Save workout</button></form>')
+}
+function saveWorkout(e,story){
+ e.preventDefault()
+ const d=new Date()
+ log.push({date:d.toLocaleDateString('en-CA'),name:$('w-name').value.trim(),sets:+$('w-sets').value,reps:+$('w-reps').value,kg:$('w-kg').value===''?null:+$('w-kg').value})
+ if(story&&myTurn())return advance()
+ save();history()
+}
+function history(){
+ popup('Saved on this device','My workouts',(saved?'':'<p>This browser is blocking storage, so workouts will be lost on reload.</p>')+(log.length?log.map((w,i)=>'<div class="row quest"><span>'+esc(w.name)+'<small> '+esc(w.date)+' · '+esc(w.sets)+' × '+esc(w.reps)+(w.kg==null?'':' · '+esc(w.kg)+' kg')+'</small></span><button aria-label="Delete workout" class="close" onclick="removeWorkout('+i+')">×</button></div>').reverse().join(''):'<p>No workouts yet.</p>')+btn('Log a workout','logForm(false)'))
+}
+function removeWorkout(i){if(confirm('Delete this workout?')){log.splice(i,1);save();history()}}
 function popup(label,title,content){
  modal.innerHTML='<button aria-label="Close" class="close" onclick="modal.close()">×</button>'+tag(label)+'<h1 id="heading">'+title+'</h1>'+content
  if(!modal.open)modal.showModal()
 }
 function menu(){
- popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle in a few taps. All players and workouts are simulated. Refreshing resets the demo.</p>'+btn('Restart scenario','restart()')+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
+ popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle. Your companions are simulated. Progress and workouts are saved on this device.</p>'+btn('My workouts','history()')+btn('Restart story','restart()',true)+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
 }
-function swap(){land=land==='port'?'forest':'port';modal.close();render()}
+function swap(){land=land==='port'?'forest':'port';save();modal.close();render()}
 function ledger(){popup('Personal rewards',souls()+' Souls','<p>Starting balance · 620</p>'+ (stage>=3?'<p>Workout · +100</p>':'')+(stage>=3&&choice==='consume'?'<p>Consumed ember · +50</p>':'')+(stage>=4&&choice==='guard'?'<p>Guardian bonus · +25</p>':'')+(done()?'<p>Hollow King · +200</p>':'')+'<p>Personal Souls are separate from shared boss damage. Alan never loses any earned Souls.</p>')}
 function locationInfo(i){
  const [name,x,y,test,cold,warm]=places[i]
@@ -62,14 +93,16 @@ function claim(){
  if(stage!==1)return
  popup('Day 8 · One claim','Choose the ember’s fate','<p>Each path also adds 50 damage to the June battle after your workout.</p>'+Object.entries(routes).map(([k,[name,d]])=>'<button class="minor" style="text-align:left;padding:14px" onclick="take(\''+k+'\')">'+tag(name)+'<span style="display:block;line-height:1.45;margin-top:5px">'+d+'</span></button>').join(''))
 }
-function take(k){if(stage!==1)return;choice=k;stage=2;visit(0)}
-function restart(){stage=0;choice='';visit(0)}
+function take(k){if(stage!==1)return;choice=k;stage=2;save();visit(0)}
+function restart(){stage=0;choice='';save();visit(0)}
 function visit(n){modal.close();page=n;render();window.scrollTo(0,0)}
 function next(){
  if(stage===1)return claim()
  if(done())return restart()
- stage++;visit(stage>=5?2:0)
+ if(myTurn())return logForm(true)
+ advance()
 }
+function advance(){stage++;save();visit(stage>=5?2:0)}
 function progress(name,value,amt,red=false){return '<div class="strip"><div class="row">'+tag(name)+'<small>'+value+'</small></div><div class="meter '+(red?'red':'')+'"><b style="width:'+amt+'%"></b></div></div>'}
 function realm(){
  let n=1+places.filter(a=>a[3]()).length
@@ -125,4 +158,4 @@ function render(){
  $('panel').innerHTML=tag(label)+'<h1>'+title+'</h1><p>'+copy+'</p>'+btn(action,'next()')+(done()&&page!==0?btn('See the restored kingdom','visit(0)',true):'')
  $('nav').innerHTML=['Realm','Guild','Boss'].map((n,i)=>'<button aria-current="'+(i===page)+'" onclick="visit('+i+')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+n+'</button>').join('')
 }
-render()
+load();render()

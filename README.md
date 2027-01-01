@@ -10,7 +10,7 @@ From this directory run `python3 -m http.server 8000`, then visit http://localho
 
 ## Preview scope
 
-Guild members, workout completion, ember choices and the Hollow King encounter are simulated. Reloading resets progress. Account login, real workout logging, multiplayer, cloud sync and recovery are planned. No personal records are bundled.
+Guild members, ember choices and the Hollow King encounter are simulated. You can log your own workouts; they and story progress are saved in the browser on this device. Account login, multiplayer, cloud sync and recovery are planned. No personal records are bundled.
 
 ## Data boundaries
 
