@@ -583,3 +583,10 @@ body.home {
     min-height: 40px;
   }
 }
+
+#audioHelp {
+  position:fixed; bottom:15%; left:5%; right:5%; z-index:50;
+  background:#101b34; color:#ffecbc; text-align:center;
+  padding:14px; font:16px/1.4 system-ui; pointer-events:none;
+}
+#mailStatus {color:#ffe5ae; overflow-wrap:anywhere}

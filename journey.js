@@ -195,6 +195,7 @@ function setup() {
       avoid: $("avoid").value,
     };
     save();
+    if (profile.sound) fx("nav");
     visit(0);
     if (friendInvite) companions();
     else if (invite) friends();

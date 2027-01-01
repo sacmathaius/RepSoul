@@ -6,7 +6,7 @@ A local-first training RPG. Run `python3 -m http.server 8134` and open http://12
 
 1. Preserve the existing RepSoul origin and export a JSON backup. This build reads repsoul-v1 and expands old uniform sets when edited. Setline is separate.
 2. Test on a staging Supabase project. For a new database run supabase.sql once, then winter.sql and camp.sql once. On the original database apply winter.sql then camp.sql after taking a database backup. It changes the old guild read policy and leaves older workout rows owner-only. Existing clients need updating.
-3. Configure the Supabase URL and publishable key in config.js. Keep service credentials off the site. Enable anonymous sign-in, email links and any desired OAuth providers. Configure redirect allowlists for the exact hosting path including its trailing slash. Linking a guest to an OAuth provider requires manual identity linking enabled in Supabase.
+3. Configure the Supabase URL and publishable key in config.js. Keep service credentials off the site. Keep anonymous sign-in disabled. Enable email and password, allow the exact app URL for confirmation links, and configure email delivery for external users.
 4. Verify two accounts on separate devices. Join by invitation, check exercise visibility, switch off sharing, test offline changes and reconnect. Verify account recovery using test accounts. Test iPhone Safari and Home Screen installation before rollout.
 
 ## How to play

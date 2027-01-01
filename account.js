@@ -193,19 +193,12 @@ async function accountPanel() {
       "<h2>" +
       esc(session?.user.email || (guest ? "Guest" : "Connect account")) +
       "</h2>" +
-      (!session || guest
-        ? field("email", "Email", 'type="email" autocomplete="email"') +
-          btn(guest ? "Link email" : "Email sign-in link", "login()") +
-          ["Google", "Apple"]
-            .map((p, i) =>
-              btn(
-                (guest ? "Link " : "Continue with ") + p,
-                "login(" + i + ")",
-                true,
-              ),
-            )
-            .join("")
-        : "") +
+      (!session
+        ? btn("Sign in with email", "emailGate('backup')")
+        : guest
+          ? field("email", "Email", 'type="email" autocomplete="email"') +
+            btn("Link email", "login()")
+          : "") +
       (session && !modern
         ? "<p>Cloud saves pending. Use JSON backup above.</p>" +
           btn("Sign out", "exitAccount()", true)
@@ -227,34 +220,115 @@ async function accountPanel() {
     if ($("account")) $("account").textContent = e.message;
   }
 }
-async function login(i) {
-  try {
-    const redirectTo = location.origin + location.pathname,
-      guest = session?.user.is_anonymous;
-    if (i === undefined) {
-      const email = $("email").value.trim();
-      if (!email || !$("email").checkValidity())
-        return alert("Enter an email address.");
-      unwrap(
-        await (guest
-          ? auth.updateUser({ email }, { emailRedirectTo: redirectTo })
-          : auth.signInWithOtp({
-              email,
-              options: { emailRedirectTo: redirectTo },
-            })),
-      );
-      alert("Check your email and open the link in this browser.");
-    } else {
-      const args = {
-        provider: ["google", "apple"][i],
-        options: { redirectTo },
+const emailMember = () => !!session?.user?.email && !session.user.is_anonymous;
+function emailGate(destination, create = false) {
+  if (session?.user?.is_anonymous) return backups();
+  const pending = friendInvite || invite;
+  popup(
+    destination === "guild"
+      ? "Guild"
+      : destination === "camp"
+        ? "Camp · friends"
+        : "Cloud backup",
+    create ? "Create an account" : "Sign in with email",
+    "<p>" +
+      (pending
+        ? "Sign in to review the invitation. You decide whether to join."
+        : destination === "backup"
+          ? "Use your RepSoul email to access your saves."
+          : "Use your RepSoul account to invite friends. Your workout details stay private unless you share them.") +
+      '</p><form id="mailForm">' +
+      field(
+        "email",
+        "Email",
+        'required type="email" autocomplete="email" autocapitalize="none"',
+      ) +
+      field(
+        "pass",
+        "Password",
+        'required type="password" autocomplete="' +
+          (create
+            ? 'new-password" minlength="8" placeholder="At least 8 characters"'
+            : 'current-password"'),
+      ) +
+      '<p id="mailStatus" role="status" hidden></p><button class="primary" type="submit">' +
+      (create ? "Create account" : "Sign in") +
+      "</button></form>" +
+      btn(create ? "Already registered? Sign in" : "Create account", "", true) +
+      (create ? "" : btn("Email me a sign-in link", "login()", true)),
+  );
+  const form = $("mailForm"),
+    status = $("mailStatus");
+  form.nextElementSibling.onclick = () => {
+    const email = $("email").value;
+    emailGate(destination, !create);
+    $("email").value = email;
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector("button");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    status.hidden = false;
+    status.textContent = create ? "Creating account…" : "Signing in…";
+    try {
+      const credentials = {
+        email: $("email").value.trim(),
+        password: $("pass").value,
       };
-      unwrap(
-        await (guest ? auth.linkIdentity(args) : auth.signInWithOAuth(args)),
+      const result = unwrap(
+        await (create
+          ? auth.signUp({
+              ...credentials,
+              options: { emailRedirectTo: location.origin + location.pathname },
+            })
+          : auth.signInWithPassword(credentials)),
       );
+      if (!result.session) {
+        form.reset();
+        status.textContent =
+          "Check your inbox and spam folder for a confirmation link. After confirming, return here and sign in. Already registered? Sign in below.";
+        return;
+      }
+      session = result.session;
+      form.reset();
+      if (!modal.open || !form.isConnected) return;
+      if (destination === "camp") return companions();
+      if (destination === "guild") return friends();
+      backups();
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      submit.disabled = false;
     }
+  };
+}
+async function login() {
+  const input = $("email"),
+    status = $("mailStatus");
+  if (!input.value.trim() || !input.checkValidity())
+    return alert("Enter an email address.");
+  const report = (message) => {
+    if (!status) return alert(message);
+    status.hidden = false;
+    status.textContent = message;
+  };
+  try {
+    const email = input.value.trim(),
+      redirectTo = location.origin + location.pathname;
+    unwrap(
+      await (session?.user.is_anonymous
+        ? auth.updateUser({ email }, { emailRedirectTo: redirectTo })
+        : auth.signInWithOtp({
+            email,
+            options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+          })),
+    );
+    report(
+      "Open the email link in this browser. Then return to this tab and tap Invite again.",
+    );
   } catch (e) {
-    alert(e.message);
+    report(e.message);
   }
 }
 async function cloudRead() {

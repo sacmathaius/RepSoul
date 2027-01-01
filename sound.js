@@ -1,36 +1,63 @@
-// Short non-musical interface effects. A user gesture starts audio.
+// Short synthesized interface effects. Reuse the audio context across taps.
 let effects;
-function fx(kind) {
-  if (!window.AudioContext || !profile.sound || document.hidden) return;
+const cues = {
+  tap: [740, 410, 0.09],
+  flame: [480, 180, 0.25],
+  set: [430, 820, 0.18],
+  nav: [480, 940, 0.27],
+};
+function audioHelp() {
+  if (!profile.sound || document.hidden || $("audioHelp")) return;
+  const note = document.createElement("div");
+  note.id = "audioHelp";
+  note.setAttribute("role", "status");
+  note.textContent =
+    "Sound paused. Check media volume and Silent Mode, then tap again.";
+  (modal.open ? modal : document.body).append(note);
+  setTimeout(() => note.remove(), 5200);
+}
+async function fx(kind) {
+  if (!profile.sound || document.hidden) return;
   try {
-    effects ??= new AudioContext();
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return audioHelp();
+    if (!effects || effects.state === "closed") effects = new Context();
     const a = effects;
-    if (a.state === "suspended") a.resume().catch(() => {});
-    const t = a.currentTime,
+    if (kind === "nav") {
+      setTimeout(() => {
+        if (a.state !== "running") audioHelp();
+      }, 900);
+    }
+    if (a.state !== "running") await a.resume();
+    if (a.state !== "running" || !profile.sound || document.hidden) return;
+    $("audioHelp")?.remove();
+    const t = a.currentTime + 0.012,
       g = a.createGain(),
       o = a.createOscillator();
-    const [start, end, duration] = {
-      tap: [510, 330, 0.045],
-      flame: [120, 48, 0.23],
-      set: [230, 70, 0.13],
-      nav: [330, 520, 0.07],
-    }[kind];
+    const [start, end, duration] = cues[kind];
     o.type = kind === "set" ? "triangle" : "sine";
     o.frequency.setValueAtTime(start, t);
     o.frequency.exponentialRampToValueAtTime(end, t + duration);
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.08, t + 0.008);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(kind === "tap" ? 0.14 : 0.28, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.001, t + duration);
-    o.connect(g).connect(a.destination);
+    o.connect(g);
+    g.connect(a.destination);
     o.start(t);
     o.stop(t + duration);
-  } catch {}
+  } catch {
+    audioHelp();
+  }
 }
 function switchSfx() {
   profile.sound = !profile.sound;
+  if (profile.sound) fx("nav");
+  else {
+    $("audioHelp")?.remove();
+    effects?.suspend().catch(() => {});
+  }
   save();
   render();
-  fx("nav");
 }
 document.addEventListener(
   "click",

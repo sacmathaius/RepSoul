@@ -1,7 +1,7 @@
 let roster = [],
   friendCode = "",
   friendInvite = new URLSearchParams(location.search).get("friend") || "";
-const friendEnabled = () => !!myId() && read("camp-linked-" + myId(), false);
+const friendEnabled = () => emailMember() && read("camp-linked-" + myId(), false);
 const seatsKey = () => "camp-seats-" + myId();
 function atFire() {
   const selected = read(seatsKey(), null);
@@ -61,7 +61,8 @@ async function companions() {
   if (!online) return partyMenu();
   try {
     await identify();
-    if (session && !(await currentSchema()))
+    if (!emailMember()) return emailGate("camp");
+    if (!(await currentSchema()))
       return popup(
         "Camp",
         "Friends pending",
@@ -110,7 +111,8 @@ function socialError(e) {
 }
 async function connectCamp() {
   try {
-    if (!session) session = unwrap(await auth.signInAnonymously()).session;
+    await identify();
+    if (!emailMember()) return emailGate("camp");
     if (await currentSchema()) write("camp-linked-" + myId(), true);
     await companions();
   } catch (e) {

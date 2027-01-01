@@ -225,7 +225,8 @@ async function friends() {
   popup("Friends guild", "Loading…", "");
   try {
     await identify();
-    if (!session || !(await push()))
+    if (!emailMember()) return emailGate("guild");
+    if (!(await push()))
       return popup(
         "Friends guild",
         invite ? "You’re invited" : "Start a guild",
@@ -390,7 +391,8 @@ async function enter(ev) {
   const nick = $("nick").value.trim();
   ev.target.querySelector("button").disabled = true;
   try {
-    if (!session) session = unwrap(await auth.signInAnonymously()).session;
+    await identify();
+    if (!emailMember()) return emailGate("guild");
     await api("rpc/" + (invite ? "join_guild" : "create_guild"), {
       method: "POST",
       body: invite ? { invite, nick } : { nick },
