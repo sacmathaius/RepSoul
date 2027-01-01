@@ -24,9 +24,10 @@ async function token(){
 }
 const api=async(path,o={})=>call('/rest/v1/'+path,{...o,token:await token()})
 const myId=()=>JSON.parse(atob(session.access.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub
-const me=async()=>(await api('members?select=nickname,guild_id&user_id=eq.'+await token().then(myId)))[0]
+const me=async()=>(await api('members?select=nickname,guild_id,goal&user_id=eq.'+await token().then(myId)))[0]
 
 async function push(){
+ await api('members?user_id=eq.'+myId(),{method:'PATCH',body:{goal}})
  for(const id of [...gone]){await api('workouts?id=eq.'+id,{method:'DELETE'});gone=gone.filter(x=>x!==id);write(GONE,gone)}
  if(log.length)await api('workouts?on_conflict=user_id,id',{method:'POST',prefer:'resolution=ignore-duplicates',body:log.map(w=>({id:w.id,date:w.date,name:w.name,sets:w.sets,reps:w.reps,kg:w.kg}))})
 }
@@ -34,15 +35,26 @@ async function push(){
 async function sync(deleted){
  if(!online||!session)return
  if(deleted){gone.push(deleted);write(GONE,gone)}
- try{if(await me())await push()}catch(e){}
+ try{if(await me()){await push();await loadCrew()}}catch(e){}
 }
+async function loadCrew(){
+ const [people,work]=await Promise.all([api('members?select=user_id,nickname,goal&order=nickname'),api('workouts?select=user_id,date&date=gte.'+monday()+'&limit=1000')])
+ crew=people.length?people.map(p=>({nickname:p.nickname,goal:p.goal,me:p.user_id===myId(),dates:work.filter(w=>w.user_id===p.user_id).map(w=>w.date)})):null
+ if(!tutorial)render()
+}
+// Fetch friends' progress on open and whenever you come back to the app.
+async function refresh(){
+ if(!online||!session)return
+ try{if(await me()){await push();await loadCrew()}else{crew=null;render()}}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 const failed=e=>popup('Friends guild','Something went wrong','<p>'+esc(e.message)+'</p>'+btn('Try again','friends()'))
 async function friends(){
  popup('Friends guild','Loading…','')
  try{
   const mine=session&&await me()
   if(!mine)return popup('Friends guild',invite?'You’re invited':'Start a guild','<p>Guild members can see your nickname and your logged workouts, including earlier ones.</p><form onsubmit="enter(event)">'+field('nick','Nickname','required maxlength="24" pattern=".*\\S.*"')+'<button class="primary">'+(invite?'Join guild':'Create guild')+'</button></form>')
-  await push()
+  await push();await loadCrew()
   const [guild,people,work]=await Promise.all([api('guilds?select=code'),api('members?select=user_id,nickname&order=nickname'),api('workouts?select=user_id,date,name,sets,reps,kg&order=date.desc&limit=200')])
   const link=location.origin+location.pathname+'?join='+guild[0].code
   popup('Friends guild','Your guild',people.map(p=>{
@@ -70,6 +82,7 @@ async function share(){
 }
 async function leave(){
  if(!confirm('Leave this guild? Your shared workouts are removed from it. They stay on this device.'))return
- try{await api('members?user_id=eq.'+myId(),{method:'DELETE'});friends()}catch(e){failed(e)}
+ try{await api('members?user_id=eq.'+myId(),{method:'DELETE'});crew=null;render();friends()}catch(e){failed(e)}
 }
 if(online&&invite)friends()
+else refresh()

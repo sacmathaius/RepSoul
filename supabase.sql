@@ -6,7 +6,8 @@ create table public.guilds (
 create table public.members (
   user_id uuid primary key references auth.users on delete cascade,
   guild_id uuid not null references public.guilds on delete cascade,
-  nickname text not null check (char_length(btrim(nickname)) between 1 and 24)
+  nickname text not null check (char_length(btrim(nickname)) between 1 and 24),
+  goal int not null default 3 check (goal between 1 and 7)
 );
 create table public.workouts (
   user_id uuid not null default auth.uid() references public.members on delete cascade,
@@ -53,6 +54,8 @@ create policy "own guild" on public.guilds for select to authenticated
   using (id = public.my_guild());
 create policy "guildmates" on public.members for select to authenticated
   using (guild_id = public.my_guild());
+create policy "set own goal" on public.members for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "leave" on public.members for delete to authenticated
   using (user_id = auth.uid());
 -- The members policy above limits this subquery to your own guild.
@@ -66,6 +69,7 @@ create policy "delete own" on public.workouts for delete to authenticated
 revoke all on public.guilds, public.members, public.workouts from anon, authenticated;
 grant select on public.guilds to authenticated;
 grant select, delete on public.members to authenticated;
+grant update (goal) on public.members to authenticated;
 grant select, insert, delete on public.workouts to authenticated;
 revoke execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) from public, anon;
 grant execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) to authenticated;
