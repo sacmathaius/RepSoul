@@ -72,3 +72,11 @@ dialog::backdrop{background:#030817bc}
 .quest .close{float:none}
 .field select{display:block;width:100%;min-height:44px;margin-top:5px;padding:8px;font:16px system-ui;color:var(--cream);background:#0b1024;border:1px solid var(--line)}
 .initial{width:52px;height:55px;display:grid;place-items:center;background:#303b5f;color:var(--gold);font:700 26px Georgia}
+#intro{position:fixed;inset:0;z-index:10;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:32px;background:#000;color:var(--cream);text-align:center;outline:none}
+#intro:active{opacity:1}
+#intro .title{font:700 32px Georgia,serif;letter-spacing:.5em;padding-left:.5em;animation:title 3.5s both}
+#intro .story{display:grid;gap:22px;max-width:340px;font:20px/1.5 Georgia,serif}
+#intro .story span{animation:appear 1.2s both}
+#intro small{opacity:.6}
+@keyframes title{0%{opacity:0}25%,65%{opacity:1}100%{opacity:0}}
+@keyframes appear{from{opacity:0}}

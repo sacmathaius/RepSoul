@@ -84,5 +84,5 @@ async function leave(){
  if(!confirm('Leave this guild? Your shared workouts are removed from it. They stay on this device.'))return
  try{await api('members?user_id=eq.'+myId(),{method:'DELETE'});crew=null;render();friends()}catch(e){failed(e)}
 }
-if(online&&invite)friends()
+if(online&&invite)afterIntro(friends)
 else refresh()

@@ -76,10 +76,13 @@ function logForm(){
 }
 function saveWorkout(e){
  e.preventDefault()
+ const first=!log.length
  const d=new Date()
  log.push({id:uid(),date:d.toLocaleDateString('en-CA'),name:$('w-name').value.trim(),sets:+$('w-sets').value,reps:+$('w-reps').value,kg:$('w-kg').value===''?null:+$('w-kg').value})
  save();if(typeof sync==='function')sync()
- render();showLog()
+ render()
+ if(first&&!tutorial)return popup('Chapter I complete','The flame is reignited','<p>1 / 1 workouts completed. Your village is unlocked.</p>'+btn('See your village','visit(0)'))
+ showLog()
 }
 function showLog(){
  popup('Saved on this device','My workouts',(saved?'':'<p>This browser is blocking storage, so workouts will be lost on reload.</p>')+(log.length?log.map((w,i)=>'<div class="row quest"><span>'+esc(w.name)+'<small> '+esc(w.date)+' · '+esc(w.sets)+' × '+esc(w.reps)+(w.kg==null?'':' · '+esc(w.kg)+' kg')+'</small></span><button aria-label="Delete workout" class="close" onclick="removeWorkout('+i+')">×</button></div>').reverse().join(''):'<p>No workouts yet.</p>')+btn('Log a workout','logForm()'))
@@ -90,7 +93,7 @@ function popup(label,title,content){
  if(!modal.open)modal.showModal()
 }
 function menu(){
- popup('Menu','RepSoul','<p>Train to damage the Hollow King. Your workouts are saved on this device and shared with your guild if you join one.</p>'+btn('My workouts','showLog()')+(typeof online!=='undefined'&&online?btn('Friends guild','friends()',true):'')+(tutorial?btn('Back to my game','leaveStory()',true):btn('Play the story tutorial','startStory()',true))+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
+ popup('Menu','RepSoul','<p>Train to damage the Hollow King. Your workouts are saved on this device and shared with your guild if you join one.</p>'+btn('My workouts','showLog()')+btn('Watch the opening','opening()',true)+(typeof online!=='undefined'&&online?btn('Friends guild','friends()',true):'')+(tutorial?btn('Back to my game','leaveStory()',true):btn('Play the story tutorial','startStory()',true))+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
 }
 function swap(){land=land==='port'?'forest':'port';save();modal.close();render()}
 function ledger(){
@@ -119,7 +122,7 @@ function next(){
  stage++;save();visit(stage>=5?2:0)}
 function progress(name,value,amt,red=false){return '<div class="strip"><div class="row">'+tag(name)+'<small>'+value+'</small></div><div class="meter '+(red?'red':'')+'"><b style="width:'+amt+'%"></b></div></div>'}
 // Which buildings are lit in the real game. Training is always open.
-const lit=i=>{const p=dealt()/maxHp();return [p>=1,p>0,p>=2/3,true,p>=1/3][i]}
+const lit=i=>{const p=dealt()/maxHp();return log.length>0&&[p>=1,p>0,p>=2/3,true,p>=1/3][i]}
 const open=i=>tutorial?places[i][3]():lit(i)
 const todayDone=()=>log.some(w=>w.date===day(new Date()))
 function realm(){
@@ -166,6 +169,10 @@ function king(){
  block(39,17,4,6,trim);block(46,22,2,4,'#f34636')
 }
 function today(){
+ if(!log.length){
+  $('panel').innerHTML=tag('Chapter I')+'<h1>The Awakening</h1><p>Among the ruins, a single ember remains. Weak. Forgotten. Almost extinguished.</p><p>But even the smallest flame can challenge the darkness. Rise, Fallen Soul. Your first battle awaits.</p><p>Complete your first workout to reignite the ancient flame.</p>'+tag('0 / 1 workouts completed')+btn('Begin your first battle','logForm()')
+  return
+ }
  const me=team().find(m=>m.me),left=Math.max(0,me.goal-me.days)
  $('panel').innerHTML=tag('This week · '+me.days+' of '+me.goal+' days')+'<h1>'+(done()?'The king has fallen':left===0?'Your goal is done':todayDone()?'Today is done':'Train to strike')+'</h1><p>'+(left?left+' more training '+(left===1?'day':'days')+' to reach your goal. Each day counts once.':'You dealt your full 100 damage this week.')+'</p>'+btn('Log a workout','logForm()')+'<label class="field">My weekly goal<select onchange="setGoal(this.value)">'+[1,2,3,4,5,6,7].map(n=>'<option value="'+n+'"'+(n===goal?' selected':'')+'>'+n+(n===1?' day':' days')+'</option>').join('')+'</select></label>'
 }
