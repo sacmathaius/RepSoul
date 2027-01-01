@@ -38,8 +38,9 @@ async function sync(deleted){
  try{if(await me()){await push();await loadCrew()}}catch(e){}
 }
 async function loadCrew(){
- const [people,work]=await Promise.all([api('members?select=user_id,nickname,goal&order=nickname'),api('workouts?select=user_id,date&date=gte.'+monday()+'&limit=1000')])
- crew=people.length?people.map(p=>({nickname:p.nickname,goal:p.goal,me:p.user_id===myId(),dates:work.filter(w=>w.user_id===p.user_id).map(w=>w.date)})):null
+ const [people,work,shared]=await Promise.all([api('members?select=user_id,nickname,goal&order=nickname'),api('workouts?select=user_id,date&date=gte.'+monday()+'&limit=1000'),api('gifts?select=giver,receiver,date&order=date.desc&limit=1000')])
+ gifts=shared
+ crew=people.length?people.map(p=>({id:p.user_id,nickname:p.nickname,goal:p.goal,me:p.user_id===myId(),dates:work.filter(w=>w.user_id===p.user_id).map(w=>w.date)})):null
  if(!tutorial)render()
 }
 // Fetch friends' progress on open and whenever you come back to the app.
@@ -62,6 +63,13 @@ async function friends(){
    return '<div class="quest"><b>'+esc(p.nickname)+'</b>'+(w.length?w.slice(0,3).map(x=>'<small style="display:block">'+esc(x.date)+' · '+esc(x.name)+' '+esc(x.sets)+' × '+esc(x.reps)+(x.kg==null?'':' · '+esc(x.kg)+' kg')+'</small>').join(''):'<small style="display:block">No workouts yet</small>')+'</div>'
   }).join('')+field('invite','Invite link','readonly value="'+esc(link)+'"')+btn('Share invite link','share()')+btn('Refresh','friends()',true)+btn('Leave guild','leave()',true))
  }catch(e){failed(e)}
+}
+async function shareEmber(friend){
+ try{
+  await push()
+  await api('rpc/share_ember',{method:'POST',body:{friend,day:day(new Date())}})
+  await loadCrew()
+ }catch(e){popup('Share an ember','Not shared','<p>'+esc(e.message)+'</p>')}
 }
 async function enter(ev){
  ev.preventDefault()

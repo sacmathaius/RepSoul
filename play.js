@@ -15,7 +15,7 @@ function portraits(){
  g.drawImage(faces,[74,244,419,64,244,419][i],i<3?345:592,i===0?134:152,164,0,0,152,164)
  })
 }
-let stage=0,choice='',page=0,land='port',timer=0,log=[],saved=true,tutorial=false,goal=3,crew=null
+let stage=0,choice='',page=0,timer=0,log=[],saved=true,tutorial=false,goal=3,crew=null,gifts=[]
 const steps=[
  ['Chapter I · Winter Arc','The last spark','Alan has been away for seven days. His 24-day flame is fading. Tomorrow, one ember will be left for the guild.','Advance to day 8'],
  ['Day 8 · Alan’s sanctuary','A fallen ember','Alan’s flame has gone quiet. One guild member can claim his ember. His Souls and progress stay safe.','Claim Alan’s ember'],
@@ -25,7 +25,7 @@ const steps=[
  ['June · Day 1 of 7','The final gate opens','Five seals have fallen. The ember deals 50 opening damage. Complete your share of the weekly plan to strike.','Complete my plan'],
  ['June · Day 3 of 7','The king staggers','You dealt 100 damage. Joel trains three days a week. Finishing his plan counts just as much as yours.','Complete Joel’s plan'],
  ['June · Day 7 of 7','One last strike','Joel dealt 100 damage. Alan stands beside you again. His final workout can finish the fight.','Complete Alan’s plan'],
- ['Chapter I · Complete','Frostgate stands','Six months ago, you fell alone. Today you returned with an army. The kingdom is restored.','Play again']
+ ['Chapter I · Complete','Emberhold stands','Six months ago, you fell alone. Today you returned with an army. The kingdom is restored.','Play again']
 ]
 const routes={consume:['Consume','Take 50 extra Souls after your workout.'],offer:['Offer','Light the Shrine early for the entire guild.'],guard:['Guard','Earn 25 Souls when Alan returns. Both of you unlock Keepers of the Flame.']}
 const icons=['M1 5h3v3h3V5h3v3h4V5h3v3h3V5h2v7h-2v10h-8v-7h-4v7H3V12H1Z','M9 2h6v6H9zM7 10h10v6H7zM1 6h5v5H1zm17 0h5v5h-5zM0 13h5v4h4v5H0zm24 0v9h-9v-5h4v-4z','M1 4l6 5 5-8 5 8 6-5-3 13H4zm3 15h16v3H4z']
@@ -40,10 +40,30 @@ const team=()=>{
  const list=crew?crew.map(m=>m.me?mine:{...m,days:weekDays(m.dates)}):[mine]
  return list.map(m=>({...m,dmg:Math.round(100*Math.min(m.days,m.goal)/m.goal)}))
 }
+// The Hollow King appears only in the last week of winter (the week of the March 20 equinox).
+const kingWeek=()=>{
+ const now=day(new Date())
+ for(let y=new Date().getFullYear();;y++){
+  const start=new Date(y,2,20);start.setDate(20-(start.getDay()+6)%7)
+  const end=new Date(start);end.setDate(start.getDate()+6)
+  if(now<=day(end))return {start,open:now>=day(start),days:Math.round((start-new Date(now+'T00:00'))/864e5)}
+ }
+}
+const myName=()=>crew&&crew.find(m=>m.me)
+const received=()=>{const m=myName();return m?gifts.filter(g=>g.receiver===m.id).map(g=>g.date):[]}
+const given=()=>{const m=myName();return m?gifts.filter(g=>g.giver===m.id).length:0}
+// Days in a row, up to today or yesterday, with a workout or a friend's ember.
+const ember=()=>{
+ const lit=new Set([...log.map(w=>w.date),...received()]),d=new Date();let n=0
+ if(!lit.has(day(d)))d.setDate(d.getDate()-1)
+ while(lit.has(day(d))){n++;d.setDate(d.getDate()-1)}
+ return n
+}
+const litToday=()=>log.some(w=>w.date===day(new Date()))||received().includes(day(new Date()))
 const maxHp=()=>team().length*100
 const dealt=()=>team().reduce((n,m)=>n+m.dmg,0)
-const done=()=>tutorial?stage===8:dealt()>=maxHp()
-const souls=()=>tutorial?storySouls():100*new Set(log.map(w=>w.date)).size
+const done=()=>tutorial?stage===8:kingWeek().open&&dealt()>=maxHp()
+const souls=()=>tutorial?storySouls():100*new Set(log.map(w=>w.date)).size-50*given()
 const storySouls=()=>620+(stage>=3?100:0)+(choice==='consume'&&stage>=3?50:0)+(choice==='guard'&&stage>=4?25:0)+(stage===8?200:0)
 const hp=()=>!tutorial?maxHp()-dealt():stage<5?350:Math.max(0,300-100*(stage-5))
 const places=[
@@ -56,14 +76,13 @@ const places=[
 const KEY='repsoul-v1'
 const uid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))
 function save(){
- try{localStorage.setItem(KEY,JSON.stringify({stage,choice,land,log,goal}));saved=true}catch(e){saved=false}
+ try{localStorage.setItem(KEY,JSON.stringify({stage,choice,log,goal}));saved=true}catch(e){saved=false}
 }
 function load(){
  try{
   const d=JSON.parse(localStorage.getItem(KEY))
   if(!d)return
   if(Array.isArray(d.log))log=d.log.filter(w=>w&&typeof w.name==='string').map(w=>({...w,id:w.id||uid()}))
-  if(d.land==='forest')land='forest'
   if([1,2,3,4,5,6,7].includes(d.goal))goal=d.goal
   const ok=Object.keys(routes).includes(d.choice)
   if(Number.isInteger(d.stage)&&d.stage>=0&&d.stage<steps.length&&(d.stage<2||ok)){stage=d.stage;choice=stage>=2?d.choice:''}
@@ -106,9 +125,8 @@ function popup(label,title,content){
  if(!modal.open)modal.showModal()
 }
 function menu(){
- popup('Menu','RepSoul','<p>Train to damage the Hollow King. Your workouts are saved on this device and shared with your guild if you join one.</p>'+btn('My workouts','showLog()')+btn('Watch the opening','opening()',true)+(typeof online!=='undefined'&&online?btn('Friends guild','friends()',true):'')+(tutorial?btn('Back to my game','leaveStory()',true):btn('Play the story tutorial','startStory()',true))+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
+ popup('Menu','RepSoul','<p>Train to damage the Hollow King. Your workouts are saved on this device and shared with your guild if you join one.</p>'+btn('My workouts','showLog()')+btn('Watch the opening','opening()',true)+(typeof online!=='undefined'&&online?btn('Friends guild','friends()',true):'')+(tutorial?btn('Back to my game','leaveStory()',true):btn('Play the story tutorial','startStory()',true))+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
 }
-function swap(){land=land==='port'?'forest':'port';save();modal.close();render()}
 function ledger(){
  if(!tutorial)return popup('Personal rewards',souls()+' Souls','<p>100 Souls for each day you train.</p>')
  popup('Personal rewards',souls()+' Souls','<p>Starting balance · 620</p>'+ (stage>=3?'<p>Workout · +100</p>':'')+(stage>=3&&choice==='consume'?'<p>Consumed ember · +50</p>':'')+(stage>=4&&choice==='guard'?'<p>Guardian bonus · +25</p>':'')+(done()?'<p>Hollow King · +200</p>':'')+'<p>Personal Souls are separate from shared boss damage. Alan never loses any earned Souls.</p>')}
@@ -118,7 +136,7 @@ function locationInfo(i){
  popup(test()?'Restored':'Frozen',name,'<p>'+(test()?warm:cold)+'</p>'+btn(i===0?'View boss':i===2?'View guild':'Back to map','visit('+(i===0?2:i===2?1:0)+')'))
 }
 function flame(){
- if(!tutorial)return popup('Campfire',todayDone()?'Your flame is lit':'Your flame is waiting','<p>'+(todayDone()?'You trained today.':'Log a workout to light it today.')+'</p>'+btn('Continue','modal.close()'))
+ if(!tutorial)return popup('Campfire',litToday()?'Your ember is lit':'Your ember is waiting','<p>'+(litToday()?(received().includes(day(new Date()))?'A friend’s Souls are keeping it lit today.':'You trained today.'):'Train today, or a friend can share 50 Souls to keep it lit.')+' Ember streak: '+ember()+(ember()===1?' day.':' days.')+'</p>'+btn('Continue','modal.close()'))
  if(stage===1)return claim()
  popup('Alan’s campfire',stage===0?'A fading flame':stage<4?'One ember claimed':'Flame rekindled','<p>'+(stage===0?'Day 7 of inactivity. On day 8 a single glowing ember becomes available.':stage<4?'Your choice · '+routes[choice][0]+'. No other guild member can collect this ember.':'Alan has earned 50 comeback Souls. His best streak of 24 days is still in his history.')+'</p>'+btn('Continue','modal.close()'))
 }
@@ -134,14 +152,16 @@ function next(){
  if(done())return restart()
  stage++;save();visit(stage>=5?2:0)}
 function progress(name,value,amt,red=false){return '<div class="strip"><div class="row">'+tag(name)+'<small>'+value+'</small></div><div class="meter '+(red?'red':'')+'"><b style="width:'+amt+'%"></b></div></div>'}
-// Which buildings are lit in the real game. Training is always open.
-const lit=i=>{const p=dealt()/maxHp();return log.length>0&&[p>=1,p>0,p>=2/3,true,p>=1/3][i]}
+// Your village lights up with your own week. Emberhold lights up with the guild's.
+let view='forest'
+const lit=i=>{const p=view==='port'?dealt()/maxHp():team().find(m=>m.me).dmg/100;return (view==='port'?dealt()>0:log.length>0)&&[p>=1,p>0,p>=2/3,true,p>=1/3][i]}
 const open=i=>tutorial?places[i][3]():lit(i)
-const todayDone=()=>log.some(w=>w.date===day(new Date()))
-function realm(){
+function realm(where){
+ view=where||(tutorial?'port':'forest')
+ const land=view
  let n=places.filter((a,i)=>open(i)).length+(tutorial?1:0)
  let src=land+'.webp'
- return '<div class="map '+(done()?'restored':'')+'"><img src="'+src+'" alt="Snowy fortress and five village landmarks"><img class="lit" src="'+src+'" alt="">'+places.map(([name,x,y],i)=>{const ok=()=>open(i);if(land==='port'){y=[26,46,46,74,74][i];x=[50,18,82,17,86][i]}return (ok()?'<img class="on" style="--x:'+x+'%;--y:'+(y-8)+'%" src="'+src+'" alt="">':'')+'<button class="pin '+(ok()?'active':'')+'" style="left:'+x+'%;top:'+y+'%" onclick="locationInfo('+i+')"><span>'+(ok()?'':'◇ ')+name+'</span></button>'}).join('')+'<canvas class="weather" width="480" height="480"></canvas><button aria-label="Campfire" class="fire '+(!tutorial?(todayDone()?'':'dim'):stage===0?'dim':stage===1?'ember':'')+'" style="left:50%;top:'+(land==='port'?(tutorial&&stage===0?54:51):(tutorial&&stage===0?59:56))+'%" onclick="flame()"></button><div class="stamp">'+(land==='port'?'FROSTGATE':'PINE VALE')+'</div></div>'+progress('Kingdom restored',Math.round(n/(tutorial?6:5)*100)+'% · '+n+'/'+(tutorial?6:5),n/(tutorial?6:5)*100)
+ return '<div class="map '+(done()?'restored':'')+'"><img src="'+src+'" alt="Snowy fortress and five village landmarks"><img class="lit" src="'+src+'" alt="">'+places.map(([name,x,y],i)=>{const ok=()=>open(i);if(land==='port'){y=[26,46,46,74,74][i];x=[50,18,82,17,86][i]}return (ok()?'<img class="on" style="--x:'+x+'%;--y:'+(y-8)+'%" src="'+src+'" alt="">':'')+'<button class="pin '+(ok()?'active':'')+'" style="left:'+x+'%;top:'+y+'%" onclick="locationInfo('+i+')"><span>'+(ok()?'':'◇ ')+name+'</span></button>'}).join('')+'<canvas class="weather" width="480" height="480"></canvas><button aria-label="Campfire" class="fire '+(!tutorial?(litToday()?'':'dim'):stage===0?'dim':stage===1?'ember':'')+'" style="left:50%;top:'+(land==='port'?(tutorial&&stage===0?54:51):(tutorial&&stage===0?59:56))+'%" onclick="flame()"></button><div class="stamp">'+(land==='port'?'EMBERHOLD':'PINE VALE')+'</div></div>'+progress('Kingdom restored',Math.round(n/(tutorial?6:5)*100)+'% · '+n+'/'+(tutorial?6:5),n/(tutorial?6:5)*100)
 }
 function snow(){
  const c=document.querySelector('.weather');if(!c||matchMedia('(prefers-reduced-motion:reduce)').matches)return
@@ -149,15 +169,17 @@ function snow(){
  timer=setInterval(()=>{g.clearRect(0,0,480,480);g.fillStyle='#ffffffaa';for(let i=1;i<65;i++){let w=i%3+1;g.fillRect((i*137+frame*.4)%480,(i*i*79+frame*w*.44)%480,w,w)}frame++},55)
 }
 function guild(){
- if(!tutorial)return '<div style="padding:20px">'+tag(crew?'Your guild · '+crew.length:'Just you, for now')+'<h1>This week</h1>'+team().map(m=>'<div class="row member"><div class="initial">'+esc([...m.nickname][0].toUpperCase())+'</div><span>'+esc(m.nickname)+'<small>'+m.days+' of '+m.goal+' days</small></span><b>'+m.dmg+' DMG</b></div>').join('')+(online?btn(crew?'Invite friends':'Create a guild with friends','friends()',true):'')+'</div>'+progress('Guild damage',dealt()+' / '+maxHp(),dealt()/maxHp()*100)
- return '<div style="padding:20px">'+tag('Demo guild · 3 companions')+'<h1>Keepers of Frostgate</h1>'+[
+ if(!tutorial)return realm('port')+'<div style="padding:20px">'+tag(crew?'Your guild · '+crew.length:'Just you, for now')+'<h1>Emberhold</h1>'+team().map(m=>'<div class="row member"><div class="initial">'+esc([...m.nickname][0].toUpperCase())+'</div><span>'+esc(m.nickname)+'<small>'+m.days+' of '+m.goal+' days</small></span><b>'+m.dmg+' DMG</b></div>'+emberButton(m)).join('')+(online?btn(crew?'Invite friends':'Create a guild with friends','friends()',true):'')+'</div>'+progress('Guild damage',dealt()+' / '+maxHp(),dealt()/maxHp()*100)
+ return '<div style="padding:20px">'+tag('Demo guild · 3 companions')+'<h1>Keepers of Emberhold</h1>'+[
  [hero,'You',classes[hero]+' · '+souls()+' Souls',stage>=6?100:0],
  [hero===4?1:4,'Alan',stage<4?(stage?'Away 8 days':'Away 7 days')+' · Best streak 24':'Back in training · +50 Souls',stage>=8?100:0],
  [hero===2?5:2,'Joel','Three sessions per week',stage>=7?100:0]
  ].map(([i,n,s,d])=>'<div class="row member"><canvas class="face" data-i="'+i+'" width="152" height="164"></canvas><span>'+n+'<small>'+s+'</small></span><b>'+d+' DMG</b></div>').join('')+'<p>Every completed weekly plan deals 100 damage. The ember adds one shared bonus.</p>'+tag(choice?'Ember · '+routes[choice][0]:'Ember · '+(stage?'Available':'Locked'))+(choice==='guard'&&stage>=4?'<p>★ Keepers of the Flame · You and Alan</p>':'')+'</div>'+progress('Guild damage',350-hp()+' / 350',(350-hp())/3.5)
 }
 function boss(){
- if(!tutorial)return '<div class="king '+(done()?'win':'')+'"><div class="kingbg"></div><canvas id="enemy" width="96" height="80"></canvas><div class="stamp">'+(done()?'DEFEATED':'THIS WEEK')+'</div></div>'+progress('The Hollow King',hp()+' / '+maxHp()+' HP',hp()/maxHp()*100,true)+'<div class="strip"><small>He returns every Monday</small></div>'
+ const k=kingWeek()
+ if(!tutorial&&!k.open)return '<div class="king"><div class="kingbg"></div><canvas id="enemy" width="96" height="80"></canvas><div class="stamp">SEALED</div></div><div class="strip">'+tag('The Hollow King')+'<h2>'+k.days+(k.days===1?' day':' days')+' until he wakes</h2><small>He appears in the last week of winter, from '+k.start.toLocaleDateString('en-CA',{month:'long',day:'numeric'})+'.</small></div>'
+ if(!tutorial)return '<div class="king '+(done()?'win':'')+'"><div class="kingbg"></div><canvas id="enemy" width="96" height="80"></canvas><div class="stamp">'+(done()?'DEFEATED':'FINAL WEEK')+'</div></div>'+progress('The Hollow King',hp()+' / '+maxHp()+' HP',hp()/maxHp()*100,true)+'<div class="strip"><small>Winter ends March 20. Reach your goals to defeat him.</small></div>'
  return '<div class="king '+(done()?'win':'')+'"><div class="kingbg"></div><canvas id="enemy" width="96" height="80"></canvas><div class="stamp">'+(stage<5?'SEALED · JUNE':done()?'DEFEATED':'GUILD RAID')+'</div></div>'+progress('The Hollow King',hp()+' / 350 HP',hp()/3.5,true)+'<div class="strip"><small>'+(stage<5?'◆ ◆ ◆ ◆ ◆  Five seals · Opens in June':'Ember −50  ·  Guild damage '+(350-hp()-50)+'')+'</small></div>'
 }
 function king(){
@@ -181,13 +203,19 @@ function king(){
  for(let j=0;j<12;j++){block(29+(j>>2),11+j,2+(j>>1),1,trim);block(46-(j>>2),10+j,2+(j>>2),1,trim)}
  block(39,17,4,6,trim);block(46,22,2,4,'#f34636')
 }
+function emberButton(m){
+ if(m.me||!crew)return ''
+ const now=day(new Date())
+ if(gifts.some(g=>g.receiver===m.id&&g.date===now))return '<small>Ember kept lit today</small>'
+ return m.dates.includes(now)?'':btn('Share 50 Souls to keep '+esc(m.nickname)+'’s ember lit',"shareEmber('"+esc(m.id)+"')",true)
+}
 function today(){
  if(!log.length){
   $('panel').innerHTML=tag('Chapter I')+'<h1>The Awakening</h1><p>Among the ruins, a single ember remains. Weak. Forgotten. Almost extinguished.</p><p>But even the smallest flame can challenge the darkness. Rise, Fallen Soul. Your first battle awaits.</p><p>Complete your first workout to reignite the ancient flame.</p>'+tag('0 / 1 workouts completed')+btn('Begin your first battle','logForm()')
   return
  }
  const me=team().find(m=>m.me),left=Math.max(0,me.goal-me.days)
- $('panel').innerHTML=tag('This week · '+me.days+' of '+me.goal+' days')+'<h1>'+(done()?'The king has fallen':left===0?'Your goal is done':todayDone()?'Today is done':'Train to strike')+'</h1><p>'+(left?left+' more training '+(left===1?'day':'days')+' to reach your goal. Each day counts once.':'You dealt your full 100 damage this week.')+'</p>'+btn('Log a workout','logForm()')+'<label class="field">My weekly goal<select onchange="setGoal(this.value)">'+[1,2,3,4,5,6,7].map(n=>'<option value="'+n+'"'+(n===goal?' selected':'')+'>'+n+(n===1?' day':' days')+'</option>').join('')+'</select></label>'
+ $('panel').innerHTML=tag('This week · '+me.days+' of '+me.goal+' days · Ember '+ember())+'<h1>'+(done()?'The king has fallen':left===0?'Your goal is done':log.some(w=>w.date===day(new Date()))?'Today is done':received().includes(day(new Date()))?'A friend kept you lit':'Train today')+'</h1><p>'+(left?left+' more training '+(left===1?'day':'days')+' to reach your goal. Each day counts once.':'You reached your full goal this week.')+'</p>'+btn('Log a workout','logForm()')+'<label class="field">My weekly goal<select onchange="setGoal(this.value)">'+[1,2,3,4,5,6,7].map(n=>'<option value="'+n+'"'+(n===goal?' selected':'')+'>'+n+(n===1?' day':' days')+'</option>').join('')+'</select></label>'
 }
 function setGoal(v){goal=+v;save();render();if(typeof sync==='function')sync()}
 function startStory(){tutorial=true;stage=0;choice='';visit(0)}
@@ -197,7 +225,7 @@ function render(){
  $('wallet').textContent='◆ '+souls()+' Souls'
  $('hero').innerHTML=[realm,guild,boss][page]()
  $('nav').innerHTML=['Realm','Guild','Boss'].map((n,i)=>'<button aria-current="'+(i===page)+'" onclick="visit('+i+')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+n+'</button>').join('')
- if(!tutorial){if(page===0)snow();if(page===2)king();return today()}
+ if(!tutorial){if(page<2)snow();if(page===2)king();return today()}
  if(page===0)snow();if(page===1)portraits();if(page===2)king()
  let [label,title,copy,action]=steps[stage]
  if(stage===2)copy=routes[choice][1]+' Your third workout also restores the forge and banks 50 guild damage.'

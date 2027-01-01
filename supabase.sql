@@ -73,3 +73,45 @@ grant update (goal) on public.members to authenticated;
 grant select, insert, delete on public.workouts to authenticated;
 revoke execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) from public, anon;
 grant execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) to authenticated;
+
+-- Ember gifts: a friend spends 50 Souls to keep your ember lit on a rest day.
+create table public.gifts (
+  giver uuid not null references public.members on delete cascade,
+  receiver uuid not null references public.members on delete cascade,
+  date date not null,
+  primary key (receiver, date),
+  check (giver <> receiver)
+);
+create index gifts_giver on public.gifts (giver);
+alter table public.gifts enable row level security;
+create policy "read guild gifts" on public.gifts for select to authenticated
+  using (exists (select 1 from public.members m where m.user_id = gifts.receiver));
+revoke all on public.gifts from anon, authenticated;
+grant select on public.gifts to authenticated;
+
+create function public.share_ember(friend uuid, day date) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare g uuid; balance int;
+begin
+  select guild_id into g from public.members where user_id = auth.uid() for update;
+  if g is null or friend = auth.uid()
+     or not exists (select 1 from public.members where user_id = friend and guild_id = g) then
+    raise exception 'You can only share with someone in your guild.';
+  end if;
+  if day not between current_date - 1 and current_date + 1 then
+    raise exception 'You can only share for today.';
+  end if;
+  if exists (select 1 from public.workouts where user_id = friend and date = day) then
+    raise exception 'Their ember is already lit today.';
+  end if;
+  if exists (select 1 from public.gifts where receiver = friend and date = day) then
+    raise exception 'Someone has already kept their ember lit today.';
+  end if;
+  select 100 * (select count(distinct date) from public.workouts where user_id = auth.uid())
+       - 50 * (select count(*) from public.gifts where giver = auth.uid()) into balance;
+  if balance < 50 then raise exception 'You need 50 Souls to share.'; end if;
+  insert into public.gifts values (auth.uid(), friend, day);
+end $$;
+revoke execute on function public.share_ember(uuid,date) from public, anon;
+grant execute on function public.share_ember(uuid,date) to authenticated;

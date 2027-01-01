@@ -2,7 +2,7 @@
 
 Chapter I · The Winter Arc
 
-This standalone prototype opens at Frostgate. Choose the RepSoul menu to play the opening story or restart the simulation. Open /intro/ directly to begin with the character picker storyline.
+This standalone prototype opens at Emberhold. Choose the RepSoul menu to play the opening story or restart the simulation. Open /intro/ directly to begin with the character picker storyline.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Then open the menu, choose Friends guild, and share the invite link.
 
 ## How to play
 
-Pick a weekly goal of 1 to 7 training days. Finishing it deals 100 damage to the Hollow King, who returns every Monday. The story tutorial is in the menu.
+Pick a weekly goal of 1 to 7 training days. Finishing it deals 100 damage to the Hollow King, who appears in the last week of winter. The story tutorial is in the menu.
 
 ## Exercise data
 
