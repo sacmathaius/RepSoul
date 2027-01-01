@@ -1,5 +1,5 @@
 const prefix = "repsoul-" + self.registration.scope,
-  cacheName = prefix + "-great-lakes-01";
+  cacheName = prefix + "-great-lakes-02";
 const files = [
   "./",
   "index.html",
@@ -36,7 +36,7 @@ const files = [
   ].map((x) => x + ".js"),
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files))),
+  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files.map(f => new Request(f + "?v=gl02", {cache:"reload"}))))),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
@@ -60,6 +60,13 @@ self.addEventListener("fetch", (e) => {
     )
   )
     return;
+  if (e.request.mode === "navigate") {
+    e.respondWith(fetch(e.request, {cache:"no-cache"}).catch(async () =>
+      (await caches.open(cacheName)).match(e.request, {ignoreSearch:true})
+    ));
+    return;
+  }
+  if (u.search && u.search !== "?v=gl02") return;
   e.respondWith(
     caches
       .open(cacheName)
