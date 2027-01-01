@@ -1,34 +1,31 @@
-# RepSoul
+# RepSoul · Chapter I · Winter Arc
 
-Chapter I · The Winter Arc
+A local-first training RPG. Run `python3 -m http.server 8134` and open http://127.0.0.1:8134/ or serve the root over HTTPS. No frontend build required. For a local-only copy set both constants in config.js to empty strings. The first online load caches the static app for later offline sessions. Increment cacheName in sw.js on each release.
 
-This standalone prototype opens at Emberhold. Choose the RepSoul menu to play the opening story or restart the simulation. Open /intro/ directly to begin with the character picker storyline.
+## Before publishing
 
-## Run locally
-
-From this directory run `python3 -m http.server 8000`, then visit http://localhost:8000/ in a browser. No build step or credentials are required.
-
-## Friends guild (optional)
-
-1. Create a project at https://supabase.com.
-2. Run `supabase.sql` once in the SQL Editor.
-3. Turn on anonymous sign-ins under Authentication settings.
-4. Put the Project URL and publishable key in `config.js`.
-
-Then open the menu, choose Friends guild, and share the invite link.
+1. Preserve the existing RepSoul origin and export a JSON backup. This build reads repsoul-v1 and expands old uniform sets when edited. Setline is separate.
+2. Test on a staging Supabase project. For a new database run supabase.sql once, then winter.sql once. On the original database only apply winter.sql after taking a database backup. It changes the old guild read policy and leaves older workout rows owner-only. Existing clients need updating.
+3. Configure the Supabase URL and publishable key in config.js. Keep service credentials off the site. Enable anonymous sign-in, email links and any desired OAuth providers. Configure redirect allowlists for the exact hosting path including its trailing slash. Linking a guest to an OAuth provider requires manual identity linking enabled in Supabase.
+4. Verify two accounts on separate devices. Join by invitation, check exercise visibility, switch off sharing, test offline changes and reconnect. Verify account recovery and deletion using test accounts. Test iPhone Safari and Home Screen installation before rollout.
 
 ## How to play
 
-Pick a weekly goal of 1 to 7 training days. Finishing it deals 100 damage to the Hollow King, who appears in the last week of winter. The story tutorial is in the menu.
+Choose a character and training arc independently. Use the RepSoul menu to edit the plan, choose equipment or change the training day boundary (default 4 a.m.). Save a routine from an open session. To log a custom exercise type its name and press Add. Only checked sets count. Rest seconds can be adjusted during a session. History includes session editing, estimated primary muscle coverage and backdating. Changing units converts the open exercise only. Per-side weights double the plates and count the machine base once.
 
-## Exercise data
+Training earns 100 XP and Souls once per training day. Five days unlock a level. Weekly progress deals up to 100 raid damage per player. Map unlocks persist across weeks. Each January–June encounter awards one monthly seal worth 200 Souls when the weekly team target is met. June is the Hollow King encounter. The story tutorial is a separate simulation. Streaks count training days. Planned recovery, ember gifts and two automatic monthly freezes bridge gaps.
 
-Exercise names, muscles and equipment come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). Its images are not used.
+Guild members see nicknames, goals and training dates. Exercise summaries require per-session consent. Guildmates can send respect, copy shared exercise lists and claim fallen embers after eight days since the last logged workout. Claims are unique per player and last training date. The server uses calendar days for claims. The next inserted training entry activates the claimant's effect. Guard credits a return, consume adds 50 Souls and offer lights the shrine. Activated embers contribute 50 damage in June. Leaving or deleting a guild member removes their associated social records.
 
-## Preview scope
+## Data and limits
 
-Guild members, ember choices and the Hollow King encounter are simulated. You can log your own workouts; they and story progress are saved in the browser on this device. Account login, multiplayer, cloud sync and recovery are planned. No personal records are bundled.
+- Local data belongs to this browser. Signing out or deleting a cloud account leaves local workouts intact. Avoid shared browser profiles. JSON exports include personal data. Keep them outside Git. Import previews and recovery points are local. Merge adds missing exercise IDs and keeps local settings. Replace restores the snapshot. Imported exercises default to private.
+- Cloud saves are versioned snapshots. Automatic upload is opt-in. On another device preview and restore before editing. Concurrent edits require manual reconciliation. Guild activity refreshes on foreground or reconnect. Social notices are in-app. No background push service or independent friend graph is included.
+- Plans use equipment, level, exclusion words and goal-based matching. Region labels are estimates. Boss encounters share a rendering and have different names, palettes and short story beats. Gear changes portrait effects. Progress is client-calculated and intended for cooperative play.
+- No nutrition module or scanner.
 
-## Data boundaries
+## Tests and attribution
 
-Keep workout exports, recovery files, database dumps and secret keys outside this repository. Store server credentials only in the backend environment. The separate Setline app retains its existing history and deployment.
+Run `python mobile_test.py` with Python Playwright, a running local server and CHROME pointing to Chromium. Run `node database.test.mjs` with @electric-sql/pglite installed. These checks use isolated sample data and do not contact the production project.
+
+The 897 exercise names and instructions come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) under its public domain dedication. The bundled browser authentication client is @supabase/auth-js 2.121.0 bundled with esbuild. See AUTH-LICENSE.txt. The app icons use the repository's existing campfire sprite.
