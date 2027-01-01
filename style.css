@@ -80,3 +80,6 @@ dialog::backdrop{background:#030817bc}
 #intro small{opacity:.6}
 @keyframes title{0%{opacity:0}25%,65%{opacity:1}100%{opacity:0}}
 @keyframes appear{from{opacity:0}}
+.hit{display:block;width:100%;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.hit small{display:block}
+#w-info:empty{display:none}

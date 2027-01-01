@@ -72,7 +72,20 @@ function load(){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const field=(id,label,attrs)=>'<label class="field">'+label+'<input id="'+id+'" '+attrs+'></label>'
 function logForm(){
- popup('Workout log','Log a workout','<form onsubmit="saveWorkout(event)">'+field('w-name','Exercise','required maxlength="60" pattern=".*\\S.*" placeholder="Squat"')+'<div class="fields">'+field('w-sets','Sets','type="number" inputmode="numeric" required min="1" max="99"')+field('w-reps','Reps','type="number" inputmode="numeric" required min="1" max="999"')+field('w-kg','Weight (kg)','type="number" inputmode="decimal" min="0" max="999" step="any"')+'</div><button class="primary">Save workout</button></form>')
+ popup('Workout log','Log a workout','<form onsubmit="saveWorkout(event)">'+field('w-name','Exercise','required maxlength="60" pattern=".*\\S.*" placeholder="Search, e.g. bench press" autocomplete="off" oninput="suggest()"')+'<div id="w-list"></div><p id="w-info"></p>'+'<div class="fields">'+field('w-sets','Sets','type="number" inputmode="numeric" required min="1" max="99"')+field('w-reps','Reps','type="number" inputmode="numeric" required min="1" max="999"')+field('w-kg','Weight (kg)','type="number" inputmode="decimal" min="0" max="999" step="any"')+'</div><button class="primary">Save workout</button></form>')
+}
+// Every typed word must appear in the name; shorter names come first.
+function suggest(){
+ const words=$('w-name').value.toLowerCase().split(/\s+/).filter(Boolean)
+ const hits=words.length?EXERCISES.filter(x=>words.every(w=>x[0].toLowerCase().includes(w))).sort((a,b)=>a[0].length-b[0].length).slice(0,5):[]
+ $('w-list').innerHTML=hits.map(x=>'<button type="button" class="hit" onclick="pick('+EXERCISES.indexOf(x)+')">'+esc(x[0])+'<small>'+esc([x[1],x[2]].filter(Boolean).join(' · '))+'</small></button>').join('')
+ lastTime()
+}
+function pick(i){$('w-name').value=EXERCISES[i][0];$('w-list').innerHTML='';lastTime()}
+function lastTime(){
+ const name=$('w-name').value.trim().toLowerCase(),past=log.filter(w=>w.name.toLowerCase()===name),w=past[past.length-1]
+ const best=Math.max(0,...past.map(x=>x.kg||0))
+ $('w-info').textContent=w?'Last time: '+w.sets+' × '+w.reps+(w.kg==null?'':' · '+w.kg+' kg')+(best?' · Best '+best+' kg':''):''
 }
 function saveWorkout(e){
  e.preventDefault()

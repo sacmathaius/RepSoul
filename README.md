@@ -21,6 +21,10 @@ Then open the menu, choose Friends guild, and share the invite link.
 
 Pick a weekly goal of 1 to 7 training days. Finishing it deals 100 damage to the Hollow King, who returns every Monday. The story tutorial is in the menu.
 
+## Exercise data
+
+Exercise names, muscles and equipment come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). Its images are not used.
+
 ## Preview scope
 
 Guild members, ember choices and the Hollow King encounter are simulated. You can log your own workouts; they and story progress are saved in the browser on this device. Account login, multiplayer, cloud sync and recovery are planned. No personal records are bundled.
