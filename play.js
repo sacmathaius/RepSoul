@@ -3,10 +3,15 @@ const $=id=>document.getElementById(id),modal=$('modal')
 const hero=Math.max(0,Math.min(5,Number(new URLSearchParams(location.search).get('hero'))||0))|0
 const classes=['Warrior','Ninja','Knight','Viking','Samurai','Robot']
 const faces=new Image(); faces.onload=portraits;faces.src='intro/players.png'
+faces.onerror=portraits
 function portraits(){
- if(!faces.naturalWidth)return
  document.querySelectorAll('.face').forEach(c=>{
  let i=+c.dataset.i,g=c.getContext('2d')
+ if(!faces.naturalWidth){
+  g.fillStyle='#303b5f';g.fillRect(0,0,152,164)
+  g.fillStyle='#ffd06a';g.font='bold 80px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText(classes[i][0],76,86)
+  return
+ }
  g.drawImage(faces,[74,244,419,64,244,419][i],i<3?345:592,i===0?134:152,164,0,0,152,164)
  })
 }
@@ -41,7 +46,7 @@ function popup(label,title,content){
  if(!modal.open)modal.showModal()
 }
 function menu(){
- popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle in a few taps. All players and workouts are simulated. Refreshing resets the demo.</p>'+btn('Restart scenario','restart()')+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+'<a class="minor" href="intro/">Play Chapter I intro</a>')
+ popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle in a few taps. All players and workouts are simulated. Refreshing resets the demo.</p>'+btn('Restart scenario','restart()')+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
 }
 function swap(){land=land==='port'?'forest':'port';modal.close();render()}
 function ledger(){popup('Personal rewards',souls()+' Souls','<p>Starting balance · 620</p>'+ (stage>=3?'<p>Workout · +100</p>':'')+(stage>=3&&choice==='consume'?'<p>Consumed ember · +50</p>':'')+(stage>=4&&choice==='guard'?'<p>Guardian bonus · +25</p>':'')+(done()?'<p>Hollow King · +200</p>':'')+'<p>Personal Souls are separate from shared boss damage. Alan never loses any earned Souls.</p>')}
@@ -68,7 +73,7 @@ function next(){
 function progress(name,value,amt,red=false){return '<div class="strip"><div class="row">'+tag(name)+'<small>'+value+'</small></div><div class="meter '+(red?'red':'')+'"><b style="width:'+amt+'%"></b></div></div>'}
 function realm(){
  let n=1+places.filter(a=>a[3]()).length
- let src=land+'.png'
+ let src=land+'.webp'
  return '<div class="map '+(done()?'restored':'')+'"><img src="'+src+'" alt="Snowy fortress and five village landmarks"><img class="lit" src="'+src+'" alt="">'+places.map(([name,x,y,ok],i)=>{if(land==='port'){y=[26,46,46,74,74][i];x=[50,18,82,17,86][i]}return (ok()?'<img class="on" style="--x:'+x+'%;--y:'+(y-8)+'%" src="'+src+'" alt="">':'')+'<button class="pin '+(ok()?'active':'')+'" style="left:'+x+'%;top:'+y+'%" onclick="locationInfo('+i+')"><span>'+(ok()?'':'◇ ')+name+'</span></button>'}).join('')+'<canvas class="weather" width="480" height="480"></canvas><button aria-label="Alan’s campfire" class="fire '+(stage===0?'dim':stage===1?'ember':'')+'" style="left:50%;top:'+(land==='port'?(stage===0?54:51):(stage===0?59:56))+'%" onclick="flame()"></button><div class="stamp">'+(land==='port'?'FROSTGATE':'PINE VALE')+'</div></div>'+progress('Kingdom restored',Math.round(n/6*100)+'% · '+n+'/6',n/6*100)
 }
 function snow(){

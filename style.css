@@ -53,7 +53,7 @@ dialog::backdrop{background:#030817bc}
 .member b{color:var(--gold);font: bold 13px monospace}
 .face{width:52px;height:55px;image-rendering:pixelated}
 .king{position:relative;aspect-ratio:1.55;overflow:hidden;background:#101831}
-.kingbg{background:url(port.png) 50% 0%/125% auto;filter:brightness(.46) saturate(.7)}
+.kingbg{background:url(port.webp) 50% 0%/125% auto;filter:brightness(.46) saturate(.7)}
 #enemy{position:absolute;height:92%;width:auto;bottom:0;left:50%;transform:translateX(-50%);image-rendering:pixelated;filter:drop-shadow(0 4px 16px #060912)}
 .win{filter:sepia(.7) brightness(1.4)}
 @media(min-width:900px){body{background:radial-gradient(ellipse at top,#1a2542,#040715 70%)}main{box-shadow:0 0 60px #0006}}
