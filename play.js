@@ -891,6 +891,7 @@ function render() {
         "</button>",
     )
     .join("");
+  syncAmbience();
   if (home) return campPanel();
   if (!tutorial) {
     if (page < 2 && season().month < 4) snow();

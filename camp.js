@@ -127,6 +127,8 @@ function camp() {
     !!profile.sound +
     '">' +
     (profile.sound ? "Sound on" : "Sound off") +
+    '</button><button id="ambience" class="audio" onclick="toggleAmbience()" aria-label="Camp ambience" aria-pressed="' +
+    !!profile.ambience + '">' + (profile.ambience ? "Ambience on" : "Ambience off") +
     "</button></div>"
   );
 }

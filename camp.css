@@ -590,3 +590,8 @@ body.home {
   padding:14px; font:16px/1.4 system-ui; pointer-events:none;
 }
 #mailStatus {color:#ffe5ae; overflow-wrap:anywhere}
+#clearing #ambience {
+  left: 50%;
+  transform: translateX(-50%);
+}
+#clearing .audio[aria-pressed=true] {color: #ffdb80}

@@ -54,7 +54,7 @@ function switchSfx() {
   if (profile.sound) fx("nav");
   else {
     $("audioHelp")?.remove();
-    effects?.suspend().catch(() => {});
+    if (!profile.ambience) effects?.suspend().catch(() => {});
   }
   save();
   render();
@@ -68,31 +68,88 @@ document.addEventListener(
   },
   true,
 );
-// Sparse wood pops at the hearth. Stop when muted, hidden or out of camp.
-function crackle() {
-  if (
-    !effects ||
-    effects.state !== "running" ||
-    document.hidden ||
-    modal.open ||
-    !profile.sound ||
-    !$("woods")
-  )
-    return;
-  const a = effects,
-    n = Math.floor(a.sampleRate * (0.035 + Math.random() * 0.04)),
-    b = a.createBuffer(1, n, a.sampleRate),
-    d = b.getChannelData(0);
-  for (let i = 0; i < n; i++)
-    d[i] = (Math.random() - 0.5) * Math.exp((-8 * i) / n) * 0.14;
-  const s = a.createBufferSource(),
-    f = a.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = 1300 + Math.random() * 2000;
-  s.buffer = b;
-  s.connect(f).connect(a.destination);
-  s.start();
+// Decode the local recording once. Keep the clip independent of button tones.
+let campClip,
+  campSource,
+  campGain,
+  loadingClip,
+  fireOffset = 0,
+  fireStart = 0;
+function toggleAmbience() {
+  profile.ambience = !profile.ambience;
+  save();
+  render();
 }
-setInterval(() => {
-  if (Math.random() < 0.48) crackle();
-}, 580);
+function wantsFire() {
+  return !!profile.ambience && !document.hidden && !modal.open && !!$("woods");
+}
+function stopFire() {
+  if (!campSource) return;
+  const t = effects.currentTime;
+  fireOffset = (fireOffset + Math.max(0, t - fireStart)) % campClip.duration;
+  campGain.gain.cancelScheduledValues(t);
+  campGain.gain.setTargetAtTime(0, t, 0.035);
+  campSource.stop(t + 0.16);
+  campSource = null;
+}
+async function syncAmbience() {
+  if (!wantsFire()) return stopFire();
+  if (campSource && effects?.state === "running") return;
+  try {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!effects || effects.state === "closed") effects = new Context();
+    const a = effects;
+    if (a.state !== "running") await a.resume();
+    if (!wantsFire() || campSource || a.state !== "running") return;
+    if (!campClip) {
+      loadingClip ??= fetch("winter-camp.mp3?v=gl04")
+        .then((response) => {
+          if (!response.ok) throw Error("Recording unavailable");
+          return response.arrayBuffer();
+        })
+        .then((data) => a.decodeAudioData(data));
+      campClip = await loadingClip;
+    }
+    if (!wantsFire() || campSource) return;
+    const source = a.createBufferSource(),
+      gain = a.createGain();
+    source.buffer = campClip;
+    source.loop = true;
+    source.connect(gain);
+    gain.connect(a.destination);
+    fireStart = a.currentTime;
+    gain.gain.setValueAtTime(0, fireStart);
+    gain.gain.linearRampToValueAtTime(0.85, fireStart + 0.35);
+    source.start(fireStart, fireOffset);
+    campGain = gain;
+    campSource = source;
+  } catch {
+    loadingClip = null;
+    if (!wantsFire()) return;
+    profile.ambience = false;
+    save();
+    render();
+    alert(
+      "Couldn’t play the campfire. Check your connection and tap the ambience button to retry.",
+    );
+  }
+}
+new MutationObserver(syncAmbience).observe(modal, {
+  attributes: true,
+  attributeFilter: ["open"],
+});
+document.addEventListener("visibilitychange", syncAmbience);
+window.addEventListener("pagehide", stopFire);
+window.addEventListener("pageshow", syncAmbience);
+document.addEventListener(
+  "click",
+  (e) => {
+    if (
+      !e.target.closest(".audio") &&
+      wantsFire() &&
+      effects?.state !== "running"
+    )
+      syncAmbience();
+  },
+  true,
+);
