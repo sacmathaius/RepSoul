@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <title>RepSoul • The Winter Arc</title>
+    <link rel="preload" as="image" href="winter.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --cream: #fff1c9;
+        --gold: #ffcc52;
+        --ink: #0a1131;
+      }
+      body {
+        background: #000;
+        color: var(--cream);
+        margin: 0;
+        font:
+          bold 17px "Courier New",
+          monospace;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: none;
+        border: 0;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible {
+        outline: 3px dashed white;
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        max-width: 540px;
+        margin: auto;
+        position: relative;
+      }
+      .screen {
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: max(env(safe-area-inset-top), 18px) 18px
+          max(env(safe-area-inset-bottom), 20px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      #start,
+      #chapter {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100svh;
+      }
+      #logo {
+        width: min(88%, 440px);
+        height: auto;
+        display: block;
+      }
+      #start span {
+        position: absolute;
+        bottom: 18%;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: #ffe19a;
+        animation: hint 2s ease-in-out infinite alternate;
+      }
+      @keyframes hint {
+        from {
+          opacity: 0.4;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      #chapter {
+        animation: titles 5s both;
+        line-height: 1.6;
+      }
+      @keyframes titles {
+        0%,
+        100% {
+          opacity: 0;
+        }
+        28%,
+        65% {
+          opacity: 1;
+        }
+      }
+      .eyebrow {
+        font-size: 14px;
+        color: var(--gold);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin: 6px 0;
+      }
+      h1,
+      h2 {
+        margin: 8px 0 18px;
+        text-align: center;
+        font-size: clamp(25px, 7.5vw, 36px);
+        letter-spacing: -0.05em;
+        text-shadow: 0 3px #2c3454;
+      }
+      #chapter strong {
+        font-size: clamp(26px, 7vw, 39px);
+        margin-top: 12px;
+        letter-spacing: -0.04em;
+      }
+      #chapter small {
+        color: #ffcc52;
+        letter-spacing: 0.22em;
+        font-size: 15px;
+      }
+      #game {
+        background: linear-gradient(#060a21, #101b45 52%, #080f2e);
+        animation: appear 0.9s ease-out;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        width: 100%;
+        color: var(--gold);
+        letter-spacing: 1.5px;
+        min-height: 44px;
+      }
+      header button {
+        letter-spacing: 0;
+        color: #ced6eb;
+        font-size: 14px;
+        min-height: 44px;
+      }
+      #story,
+      #picker,
+      #ending {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        flex: 1;
+      }
+      #scene {
+        width: calc(100% + 36px);
+        display: block;
+        aspect-ratio: 898/814;
+        mask-image: linear-gradient(
+          transparent,
+          #000 7%,
+          #000 94%,
+          transparent
+        );
+        -webkit-mask-image: linear-gradient(
+          transparent,
+          #000 7%,
+          #000 94%,
+          transparent
+        );
+      }
+      #speech {
+        position: relative;
+        padding: 16px 17px 22px;
+        min-height: 155px;
+        background: var(--cream);
+        border: 3px solid var(--ink);
+        box-shadow:
+          0 0 0 3px var(--cream),
+          inset 0 0 0 3px #eeb85c,
+          0 6px 0 #000;
+        color: var(--ink);
+        width: 100%;
+        text-align: left;
+        line-height: 1.4;
+        display: block;
+        margin: 10px 0 18px;
+        font-size: clamp(16px, 4.5vw, 20px);
+      }
+      #speaker {
+        display: block;
+        font-size: 0.73em;
+        color: #814015;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      #cursor {
+        position: absolute;
+        right: 12px;
+        bottom: 5px;
+        animation: hint 0.55s infinite alternate;
+      }
+      #actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        width: 100%;
+        justify-content: center;
+        min-height: 54px;
+      }
+      .action {
+        padding: 13px 9px;
+        min-height: 50px;
+        flex: 1 1 auto;
+        background: var(--gold);
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        outline: 2px solid var(--gold);
+        box-shadow: inset 0 -4px #e99c38;
+        letter-spacing: 0.01em;
+      }
+      .action:active {
+        transform: translateY(2px);
+      }
+      .action.alt,
+      .link {
+        background: transparent;
+        color: var(--cream);
+        outline: none;
+        box-shadow: none;
+        border: 1px solid #526082;
+        font-size: 15px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 10px 6px;
+      }
+      .grid button {
+        background: #0a1028;
+        border: 2px solid #364771;
+        padding: 8px 0;
+        font-size: clamp(13px, 3.8vw, 17px);
+      }
+      .grid [aria-pressed="true"] {
+        border-color: var(--gold);
+        color: var(--gold);
+        background: #1b2344;
+        box-shadow: 0 3px #bc7435;
+      }
+      .portrait {
+        display: block;
+        width: 90%;
+        max-width: 128px;
+        margin: auto;
+        image-rendering: pixelated;
+      }
+      #ending .portrait {
+        width: 46%;
+        max-width: 200px;
+      }
+      #goal,
+      #resultTitle {
+        font-size: 22px;
+        color: var(--gold);
+        text-align: center;
+        margin: 26px 0 0;
+      }
+      p {
+        font: 500 17px/1.5 system-ui;
+        text-align: center;
+        color: #e1e7f7;
+        margin: 12px auto 22px;
+        max-width: 33ch;
+      }
+      #picker .action,
+      #ending button {
+        width: 100%;
+        flex: none;
+      }
+      .link {
+        margin: 16px 0;
+        min-height: 44px;
+      }
+      #ending {
+        animation: appear 0.6s;
+      }
+      @media (max-height: 710px) {
+        #scene {
+          max-width: 350px;
+        }
+        #speech {
+          min-height: 125px;
+        }
+        h2 {
+          margin: 4px 0 10px;
+        }
+        .screen {
+          padding-top: 10px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <button id="start" aria-label="RepSoul. Tap to begin">
+        <canvas id="logo" width="790" height="401">RepSoul</canvas
+        ><span>▸ Tap to begin</span>
+      </button>
+      <button
+        id="chapter"
+        aria-label="Chapter one, The Winter Arc. Continue"
+        hidden
+      >
+        <small>— CHAPTER I —</small><strong>The Winter Arc</strong>
+      </button>
+      <div id="game" class="screen" hidden>
+        <header>
+          <span id="place">FROSTGATE</span><button id="skip">Skip story</button>
+        </header>
+        <section id="story">
+          <canvas
+            width="898"
+            height="814"
+            id="scene"
+            aria-label="A traveller raises a lantern over a fallen knight beside a campfire in the snow."
+          ></canvas>
+          <button id="speech">
+            <span id="speaker"></span><span id="words"></span
+            ><span id="cursor" aria-hidden="true">▼</span>
+          </button>
+          <div id="actions"></div>
+        </section>
+        <section id="picker" hidden>
+          <div class="eyebrow">Your training arc</div>
+          <h1>Choose your path</h1>
+          <div class="grid" id="heroes"></div>
+          <h2 id="goal" aria-live="polite"></h2>
+          <p id="desc"></p>
+          <button id="choose" class="action">Begin journey</button>
+        </section>
+        <section id="ending" hidden>
+          <div class="eyebrow">Chapter I · The Winter Arc</div>
+          <h1 id="heroTitle"></h1>
+          <div id="champion"></div>
+          <h2 id="resultTitle"></h2>
+          <p id="result"></p>
+          <button class="action" id="realm">Enter the Realm ▸</button
+          ><button style="margin-top: 12px" id="another" class="action">
+            Try another path</button
+          ><button id="replay" class="link">Replay intro</button>
+        </section>
+      </div>
+    </main>
+    <script src="opening.js"></script>
+  </body>
+</html>
