@@ -1,5 +1,5 @@
 const prefix = "repsoul-" + self.registration.scope,
-  cacheName = prefix + "-winter-v2";
+  cacheName = prefix + "-winter-v3";
 const files = [
   "./",
   "index.html",

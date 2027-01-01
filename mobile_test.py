@@ -12,7 +12,11 @@ with sync_playwright() as p:
  click=lambda s:t.locator(s).first.click()
  tap=lambda s:t.get_by_text(s,exact=True).first.click()
  ev=t.evaluate
- t.goto(url);click('#start');click('#chapter');click('#chapter');click('#skip');tap('Knight');click('#choose');click('#realm')
+ t.goto(url)
+ t.wait_for_selector('#logo')
+ t.wait_for_function("document.getElementById('logo').getContext('2d').getImageData(190,370,410,1).data.some((v,i)=>i%4===3&&v>0)")
+ assert ev("document.getElementById('logo').getContext('2d').getImageData(190,399,410,2).data.every((v,i)=>i%4!==3||v===0)")
+ click('#start');click('#chapter');click('#chapter');click('#skip');tap('Knight');click('#choose');click('#realm')
  t.fill('#alias','Test');t.select_option('#freq','5');t.select_option('#plan','PPL + Upper / Lower')
  rest=t.locator('input[name=rest]')
  for n in range(1,8):

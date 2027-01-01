@@ -102,6 +102,9 @@ function logo() {
         d[k + 3] = 0;
     }
   ctx.putImageData(data, 0, 0);
+  // The next artwork starts two rows inside the center of the title frame.
+  // Keep both outer tips of the gold outline intact.
+  ctx.clearRect(190, 399, 410, 2);
 }
 art.onload = logo;
 art.onerror = () => {
