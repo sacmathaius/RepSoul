@@ -1,0 +1,71 @@
+-- Run once in Supabase: SQL Editor > New query > paste > Run.
+create table public.guilds (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique default substr(replace(gen_random_uuid()::text,'-',''),1,16)
+);
+create table public.members (
+  user_id uuid primary key references auth.users on delete cascade,
+  guild_id uuid not null references public.guilds on delete cascade,
+  nickname text not null check (char_length(btrim(nickname)) between 1 and 24)
+);
+create table public.workouts (
+  user_id uuid not null default auth.uid() references public.members on delete cascade,
+  id uuid not null,
+  date date not null,
+  name text not null check (char_length(name) between 1 and 60),
+  sets int not null check (sets between 1 and 99),
+  reps int not null check (reps between 1 and 999),
+  kg numeric check (kg between 0 and 999),
+  primary key (user_id, id)
+);
+
+create function public.my_guild() returns uuid
+language sql stable security definer set search_path = ''
+as $$ select guild_id from public.members where user_id = auth.uid() $$;
+
+create function public.create_guild(nick text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare g uuid;
+begin
+  insert into public.guilds default values returning id into g;
+  insert into public.members values (auth.uid(), g, btrim(nick));
+end $$;
+
+create function public.join_guild(invite text, nick text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare g uuid;
+begin
+  select id into g from public.guilds where code = invite for update;
+  if g is null then raise exception 'That invite link is not valid.'; end if;
+  if (select count(*) from public.members where guild_id = g) >= 20 then
+    raise exception 'That guild is full.';
+  end if;
+  insert into public.members values (auth.uid(), g, btrim(nick));
+end $$;
+
+alter table public.guilds enable row level security;
+alter table public.members enable row level security;
+alter table public.workouts enable row level security;
+
+create policy "own guild" on public.guilds for select to authenticated
+  using (id = public.my_guild());
+create policy "guildmates" on public.members for select to authenticated
+  using (guild_id = public.my_guild());
+create policy "leave" on public.members for delete to authenticated
+  using (user_id = auth.uid());
+-- The members policy above limits this subquery to your own guild.
+create policy "read guild workouts" on public.workouts for select to authenticated
+  using (exists (select 1 from public.members m where m.user_id = workouts.user_id));
+create policy "add own" on public.workouts for insert to authenticated
+  with check (user_id = auth.uid());
+create policy "delete own" on public.workouts for delete to authenticated
+  using (user_id = auth.uid());
+
+revoke all on public.guilds, public.members, public.workouts from anon, authenticated;
+grant select on public.guilds to authenticated;
+grant select, delete on public.members to authenticated;
+grant select, insert, delete on public.workouts to authenticated;
+revoke execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) from public, anon;
+grant execute on function public.my_guild(), public.create_guild(text), public.join_guild(text,text) to authenticated;

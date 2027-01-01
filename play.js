@@ -42,6 +42,7 @@ const places=[
  ['Shrine',80,84,()=>stage>=5||(choice==='offer'&&stage>=3),'Offer an ember for early access, or wait until June.','Your companions have etched their names in stone.']
 ]
 const KEY='repsoul-v1'
+const uid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))
 function save(){
  try{localStorage.setItem(KEY,JSON.stringify({stage,choice,land,log}));saved=true}catch(e){saved=false}
 }
@@ -49,7 +50,7 @@ function load(){
  try{
   const d=JSON.parse(localStorage.getItem(KEY))
   if(!d)return
-  if(Array.isArray(d.log))log=d.log.filter(w=>w&&typeof w.name==='string')
+  if(Array.isArray(d.log))log=d.log.filter(w=>w&&typeof w.name==='string').map(w=>({...w,id:w.id||uid()}))
   if(d.land==='forest')land='forest'
   const ok=Object.keys(routes).includes(d.choice)
   if(Number.isInteger(d.stage)&&d.stage>=0&&d.stage<steps.length&&(d.stage<2||ok)){stage=d.stage;choice=stage>=2?d.choice:''}
@@ -64,20 +65,21 @@ function logForm(story){
 function saveWorkout(e,story){
  e.preventDefault()
  const d=new Date()
- log.push({date:d.toLocaleDateString('en-CA'),name:$('w-name').value.trim(),sets:+$('w-sets').value,reps:+$('w-reps').value,kg:$('w-kg').value===''?null:+$('w-kg').value})
+ log.push({id:uid(),date:d.toLocaleDateString('en-CA'),name:$('w-name').value.trim(),sets:+$('w-sets').value,reps:+$('w-reps').value,kg:$('w-kg').value===''?null:+$('w-kg').value})
+ save();if(typeof sync==='function')sync()
  if(story&&myTurn())return advance()
- save();history()
+ showLog()
 }
-function history(){
+function showLog(){
  popup('Saved on this device','My workouts',(saved?'':'<p>This browser is blocking storage, so workouts will be lost on reload.</p>')+(log.length?log.map((w,i)=>'<div class="row quest"><span>'+esc(w.name)+'<small> '+esc(w.date)+' · '+esc(w.sets)+' × '+esc(w.reps)+(w.kg==null?'':' · '+esc(w.kg)+' kg')+'</small></span><button aria-label="Delete workout" class="close" onclick="removeWorkout('+i+')">×</button></div>').reverse().join(''):'<p>No workouts yet.</p>')+btn('Log a workout','logForm(false)'))
 }
-function removeWorkout(i){if(confirm('Delete this workout?')){log.splice(i,1);save();history()}}
+function removeWorkout(i){if(confirm('Delete this workout?')){const [w]=log.splice(i,1);save();if(typeof sync==='function')sync(w.id);showLog()}}
 function popup(label,title,content){
  modal.innerHTML='<button aria-label="Close" class="close" onclick="modal.close()">×</button>'+tag(label)+'<h1 id="heading">'+title+'</h1>'+content
  if(!modal.open)modal.showModal()
 }
 function menu(){
- popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle. Your companions are simulated. Progress and workouts are saved on this device.</p>'+btn('My workouts','history()')+btn('Restart story','restart()',true)+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
+ popup('Interactive preview','RepSoul','<p>Play through eight days of absence and a shared June battle. Your companions are simulated. Progress and workouts are saved on this device.</p>'+btn('My workouts','showLog()')+(typeof online!=='undefined'&&online?btn('Friends guild','friends()',true):'')+btn('Restart story','restart()',true)+btn(land==='port'?'Visit forest village':'Visit Frostgate harbour','swap()',true)+(faces.naturalWidth?'<a class="minor" href="intro/">Play Chapter I intro</a>':''))
 }
 function swap(){land=land==='port'?'forest':'port';save();modal.close();render()}
 function ledger(){popup('Personal rewards',souls()+' Souls','<p>Starting balance · 620</p>'+ (stage>=3?'<p>Workout · +100</p>':'')+(stage>=3&&choice==='consume'?'<p>Consumed ember · +50</p>':'')+(stage>=4&&choice==='guard'?'<p>Guardian bonus · +25</p>':'')+(done()?'<p>Hollow King · +200</p>':'')+'<p>Personal Souls are separate from shared boss damage. Alan never loses any earned Souls.</p>')}

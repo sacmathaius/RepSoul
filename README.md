@@ -8,6 +8,15 @@ This standalone prototype opens at Frostgate. Choose the RepSoul menu to play th
 
 From this directory run `python3 -m http.server 8000`, then visit http://localhost:8000/ in a browser. No build step or credentials are required.
 
+## Friends guild (optional)
+
+1. Create a project at https://supabase.com.
+2. Run `supabase.sql` once in the SQL Editor.
+3. Turn on anonymous sign-ins under Authentication settings.
+4. Put the Project URL and publishable key in `config.js`.
+
+Then open the menu, choose Friends guild, and share the invite link.
+
 ## Preview scope
 
 Guild members, ember choices and the Hollow King encounter are simulated. You can log your own workouts; they and story progress are saved in the browser on this device. Account login, multiplayer, cloud sync and recovery are planned. No personal records are bundled.
