@@ -55,6 +55,7 @@ async function campSync(op = "list", target = null) {
   });
   roster = data.friends;
   friendCode = data.code;
+  if (!modal.open) mailRequest().catch(()=>{});
   if (!tutorial && page === 0) render();
 }
 async function companions() {
@@ -87,6 +88,7 @@ async function companions() {
           btn("Accept invitation", "friendAction('accept')") +
           btn("Decline", "clearInvite();friendList()", true),
       );
+    if (incomingCount()) return openMail();
     friendList();
   } catch (e) {
     socialError(e);
@@ -131,7 +133,7 @@ function friendList() {
   popup(
     "Friends · " + atFire().length + " / 5 seats",
     "Around the fire",
-    roster
+    inboxLink() + roster
       .map(
         (m, i) =>
           '<div class="friendline"><button onclick="friendCard(' +
@@ -328,3 +330,74 @@ function arcTitle(d = nowDay()) {
         ? "Chapter III · Age of Fire"
         : "Chapter IV · The Fallen Leaves";
 }
+
+// Username lookup is opt-in and exact. Never send a roster or workout with a request.
+let mailState = null, mailSerial = 0;
+function incomingCount() {
+  return mailState?.owner === myId() && friendEnabled()
+    ? mailState.items.filter(r => r.incoming).length : 0;
+}
+function updateBadge() {
+  const button = document.querySelector(".party");
+  if (!button) return;
+  const count = incomingCount();
+  button.textContent = count ? "Inbox · " + count : "+ " + (guests().length || "Invite");
+  button.setAttribute("aria-label", count ? count + " friend requests" : "Camp companions");
+}
+async function mailRequest(action="list", username="") {
+  if (!friendEnabled()) return;
+  const owner = myId(), serial = ++mailSerial;
+  const result = await api("rpc/camp_mail", {method:"POST",body:{action,username}});
+  if (serial !== mailSerial || owner !== myId()) return;
+  if (action !== "find") {
+    mailState = {...result,owner};
+    updateBadge();
+  }
+  return result;
+}
+function inboxLink(){
+  const count=incomingCount();
+  return btn(count ? "Inbox · "+count+" incoming" : "Find friends & inbox","openMail()",true);
+}
+async function openMail(action="list", name="") {
+  if (!friendEnabled()) return companions();
+  const value = name || $("campHandle")?.value.trim().replace(/^@/,"") || "";
+  if (action === "register" && !confirm("Use @"+value.toLowerCase()+" as your permanent friend username?")) return;
+  popup("Companions","Checking inbox…",'<p id="waitingMail" role="status">Connecting to camp…</p>');
+  const marker=$("waitingMail");
+  try {
+    const result=await mailRequest(action,value);
+    if(action==="accept") await campSync();
+    if(!modal.open || marker!==$("waitingMail") || !result) return;
+    if(action==="find") {
+      const key=result.match;
+      if(!/^[a-z0-9_]{3,20}$/.test(key)) throw Error("Check the username");
+      return popup("Player found","@"+key,"<p>Once accepted, both friends can see training dates and workouts shared with friends.</p>"+
+        btn("Send friend request","openMail('send','"+key+"')")+btn("Back","openMail()",true));
+    }
+    const {items,handle}=result;
+    const notifications=roster.flatMap(m=>m.events.filter(e=>e.incoming).map(e=>
+      '<p>'+esc(m.nickname)+' · '+esc(({challenge:"Challenge",respect:"Respect",together:"Train together"})[e.kind]||e.kind)+' · '+esc(e.day)+'</p>'));
+    const fieldHtml=field("campHandle",handle?"Exact username":"Choose a permanent username",'autocomplete="off" autocapitalize="none" maxlength="21" placeholder="e.g. winter_fox"');
+    popup("Companions"+(handle?" · @"+esc(handle):""),"Inbox",
+      (action==="accept"?"<p>Friend added. Open Around the fire to choose their seat.</p>":"")+
+      items.map(({handle:h,incoming})=>{
+        if(!/^[a-z0-9_]{3,20}$/.test(h)) return "";
+        const control=(label,op)=>btn(label,"openMail('"+op+"','"+h+"')",true);
+        return '<p>@'+h+(incoming?' wants to join your fire.':' · Request sent')+'</p>'+
+          (incoming?'<div class="pair">'+control("Accept","accept")+control("Decline","decline")+'</div>':control("Cancel request","cancel"));
+      }).join("")+
+      (items.some(i=>i.incoming)?"<p>Accept only people you know. Friends see training dates and friend-shared sessions.</p>":"")+
+      notifications.join("")+(!items.length&&!notifications.length?"<p>No new requests or reactions.</p>":"")+
+      (handle?fieldHtml+btn("Find player","openMail('find')"):
+      "<p>Optional. Use 3–20 letters, digits or underscores. People who know this exact name can send requests.</p>"+fieldHtml+btn("Claim username","openMail('register')"))+
+      btn("Around the fire","friendList()",true)+btn("Refresh inbox","openMail()",true));
+  } catch(e) {
+    if(modal.open && marker===$("waitingMail"))
+      popup("Inbox","Couldn’t complete request","<p>"+esc(e.message)+"</p>"+btn("Try again","openMail()")+btn("Friend links","friendList()",true));
+  }
+}
+setInterval(()=>{
+  if(!document.hidden && !modal.open && page===0 && !tutorial && friendEnabled() && navigator.onLine)
+    mailRequest().catch(()=>{});
+},60000);

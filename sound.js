@@ -68,70 +68,68 @@ document.addEventListener(
   },
   true,
 );
-// Decode the local recording once. Keep the clip independent of button tones.
-let campClip,
-  campSource,
-  campGain,
-  loadingClip,
-  fireOffset = 0,
-  fireStart = 0;
+// Keep only the active location decoded. Resume each soundscape where it left off.
+const scenes = ["winter-camp.mp3?v=gl04", "Guild-Hall.mp3?v=gl06", "Boss-Chainmail.mp3?v=gl06"];
+const offsets = [0, 0, 0];
+let playing, loading, cached, away = false;
 function toggleAmbience() {
   profile.ambience = !profile.ambience;
   save();
   render();
 }
-function wantsFire() {
-  return !!profile.ambience && !document.hidden && !modal.open && !!$("woods");
+function wantedScene() {
+  if (away || tutorial || !profile.ambience || document.hidden || modal.open) return -1;
+  return page === 0 && !$("woods") ? -1 : page;
 }
-function stopFire() {
-  if (!campSource) return;
-  const t = effects.currentTime;
-  fireOffset = (fireOffset + Math.max(0, t - fireStart)) % campClip.duration;
-  campGain.gain.cancelScheduledValues(t);
-  campGain.gain.setTargetAtTime(0, t, 0.035);
-  campSource.stop(t + 0.16);
-  campSource = null;
+function stopScene() {
+  if (!playing) return;
+  const {source, gain, scene, start} = playing;
+  playing = null;
+  const t = source.context.currentTime;
+  offsets[scene] = (offsets[scene] + Math.max(0, t - start)) % source.buffer.duration;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setTargetAtTime(0, t, 0.035);
+  source.stop(t + 0.16);
 }
 async function syncAmbience() {
-  if (!wantsFire()) return stopFire();
-  if (campSource && effects?.state === "running") return;
+  const scene = wantedScene();
+  if (playing && playing.scene !== scene) stopScene();
+  if (loading && loading.scene !== scene) {
+    loading.controller.abort();
+    loading = null;
+  }
+  if (scene < 0) return;
+  let job;
   try {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!effects || effects.state === "closed") effects = new Context();
     const a = effects;
     if (a.state !== "running") await a.resume();
-    if (!wantsFire() || campSource || a.state !== "running") return;
-    if (!campClip) {
-      loadingClip ??= fetch("winter-camp.mp3?v=gl04")
-        .then((response) => {
-          if (!response.ok) throw Error("Recording unavailable");
-          return response.arrayBuffer();
-        })
-        .then((data) => a.decodeAudioData(data));
-      campClip = await loadingClip;
+    if (scene !== wantedScene() || playing || loading || a.state !== "running") return;
+    if (cached?.scene !== scene) {
+      cached = null;
+      job = loading = {scene, controller: new AbortController()};
+      const res = await fetch(scenes[scene], {signal:job.controller.signal});
+      if (!res.ok) throw Error("Recording unavailable");
+      const clip = await a.decodeAudioData(await res.arrayBuffer());
+      if (loading !== job) return;
+      loading = null;
+      cached = {scene, clip};
     }
-    if (!wantsFire() || campSource) return;
-    const source = a.createBufferSource(),
-      gain = a.createGain();
-    source.buffer = campClip;
+    if (scene !== wantedScene() || playing) return;
+    const source = a.createBufferSource(), gain = a.createGain(), start = a.currentTime;
+    source.buffer = cached.clip;
     source.loop = true;
     source.connect(gain);
     gain.connect(a.destination);
-    fireStart = a.currentTime;
-    gain.gain.setValueAtTime(0, fireStart);
-    gain.gain.linearRampToValueAtTime(0.85, fireStart + 0.35);
-    source.start(fireStart, fireOffset);
-    campGain = gain;
-    campSource = source;
-  } catch {
-    loadingClip = null;
-    if (!wantsFire()) return;
-    profile.ambience = false;
-    save();
-    render();
-    alert(
-      "Couldn’t play the campfire. Check your connection and tap the ambience button to retry.",
-    );
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(scene === 0 ? 0.85 : scene === 2 ? 0.42 + 0.24 * threat().ratio : 0.55, start + 0.35);
+    source.start(start, offsets[scene]);
+    playing = {source, gain, scene, start};
+  } catch (error) {
+    if (loading === job) loading = null;
+    if (scene !== wantedScene() || error.name === "AbortError") return;
+    console.warn("Ambience unavailable", error);
   }
 }
 new MutationObserver(syncAmbience).observe(modal, {
@@ -139,15 +137,15 @@ new MutationObserver(syncAmbience).observe(modal, {
   attributeFilter: ["open"],
 });
 document.addEventListener("visibilitychange", syncAmbience);
-window.addEventListener("pagehide", stopFire);
-window.addEventListener("pageshow", syncAmbience);
+window.addEventListener("pagehide", () => { away = true; syncAmbience(); });
+window.addEventListener("pageshow", () => { away = false; syncAmbience(); });
 document.addEventListener(
   "click",
   (e) => {
     if (
       !e.target.closest(".audio") &&
-      wantsFire() &&
-      effects?.state !== "running"
+      wantedScene() >= 0 &&
+      (!playing || effects?.state !== "running")
     )
       syncAmbience();
   },

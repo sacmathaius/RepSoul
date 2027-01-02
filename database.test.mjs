@@ -7,11 +7,11 @@ const val = async (q) => (await db.query(q)).rows[0]?.v;
 const id = (n) => "00000000-0000-4000-8000-00000000000" + n;
 const user = (n) => sql("set request.uid='" + id(n) + "'");
 await sql(`create role anon;create role authenticated;create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now(),is_anonymous boolean default false);
 create function auth.uid() returns uuid language sql stable as $$select current_setting('request.uid')::uuid$$;
 grant usage on schema auth to authenticated;
 insert into auth.users values ('${id(1)}'),('${id(2)}'),('${id(3)}');`);
-for (const f of ["supabase.sql", "winter.sql", "camp.sql"])
+for (const f of ["supabase.sql", "winter.sql", "camp.sql", "living.sql"])
   await sql(readFileSync(f, "utf8"));
 await sql("set role authenticated");
 await user(1);
@@ -78,4 +78,28 @@ console.log(
 console.log(
   "Guild isolation, privacy, claim uniqueness, activation, return passed",
 );
+const mail = (action, name="") => val("select camp_mail('"+action+"','"+name+"') v");
+await mail("register","Ash");
+await user(2);
+await assert.rejects(mail("register","ASH"));
+await mail("register","snow");
+await mail("send","ash");
+await user(3);
+await mail("register","birch");
+await assert.rejects(mail("accept","snow"));
+await assert.rejects(sql("select * from camp_requests"));
+assert.equal((await mail("list")).items.length,0);
+await user(1);
+assert.equal((await mail("list")).items[0].handle,"snow");
+await mail("accept","snow");
+assert.equal(await val("select jsonb_array_length(camp_action('list')->'friends') v"),1);
+await assert.rejects(mail("accept","snow"));
+await mail("send","birch");
+await user(3);
+await mail("decline","ash");
+await user(1);
+await assert.rejects(mail("send","birch"));
+await sql("reset role;set role anon");
+await assert.rejects(mail("list"));
+console.log("Private inbox, unique names, acceptance and decline passed");
 await db.close();

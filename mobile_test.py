@@ -33,7 +33,25 @@ with sync_playwright() as p:
  for w,h in [(393,852),(393,659),(384,824),(412,915),(448,998)]:
   t.set_viewport_size({'width':w,'height':h})
   assert ev("document.body.scrollWidth<=innerWidth && document.querySelector('#panel .primary').getBoundingClientRect().bottom<=innerHeight"),(w,h)
-  assert ev("document.querySelector('.actions').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top")
+  assert ev("!document.querySelector('nav').offsetHeight && document.querySelector('.actions').getBoundingClientRect().bottom<=innerHeight+1")
+ for width,height in [(393,852),(384,824),(412,915)]:
+  t.set_viewport_size({'width':width,'height':height})
+  click('.gate')
+  assert ev("document.querySelector('.pass svg').getBoundingClientRect().height>300")
+  click('.campReturn');click('.bridge');tap('‹ Back to camp')
+  click('[aria-label="Notice board"]');assert t.inner_text('#heading')=='Notice board';click('.close')
+  ev("""() => {
+    session={user:{id:'demo',email:'sample@example.invalid'}};
+    write("camp-linked-demo",true);
+    window.realApi=api;
+    api=async (p,{body})=>body.action==='find'?{match:'ash'}:{handle:'sac',items:[{incoming:body.action!=='send',handle:'ash'}]};
+    return mailRequest()
+  }""")
+  assert t.inner_text('.party')=='Inbox · 1'
+  ev('openMail()');t.fill('#campHandle','ash');tap('Find player');tap('Send friend request')
+  assert t.get_by_text('Cancel request').is_visible()
+  assert ev('modal.scrollWidth<=modal.clientWidth+1')
+  click('.close');ev("api=window.realApi;session=null;mailState=null;render()")
  click('.self');assert t.inner_text('#heading')=='Test';click('.close')
  click('.party');t.wait_for_selector('#heading');click('.close')
  ev("roster=[{id:'sample',nickname:'Joel',hero:2,dates:[],goal:3,events:[],posts:[],since:nowDay()}];render()")
@@ -51,15 +69,22 @@ with sync_playwright() as p:
   t.set_viewport_size({'width':width,'height':800})
   assert ev('modal.scrollWidth<=modal.clientWidth+1'),width
  tap('Finish workout');assert ev('log.length===2&&log[1].kg===110&&trained()===1&&log[0].unit==="lb"')
- tap('Weekly report');tap('Edit');t.fill('#date',ev('shift(nowDay(),-1)'));tap('Finish workout')
+ assert t.locator('.self.sleeping').count()==1
+ tap('Return to camp');t.reload();t.wait_for_selector('.self.sleeping')
+ click('.self');click('.close');tap('History');tap('Edit');t.fill('#date',ev('shift(nowDay(),-1)'));tap('Finish workout')
  assert ev('log.length===2&&log[0].date===shift(nowDay(),-1)')
- tap('Return to camp');click('#logo');tap('Backup & account')
+ tap('Return to camp');assert not t.locator('.sleeping').count();click('#logo');tap('Backup & account')
  with t.expect_download() as dl:tap('Export JSON')
  data=json.load(open(dl.value.path()));assert 'access_token' not in json.dumps(data)
  t.set_input_files('#import',dl.value.path());tap('Merge history');t.wait_for_load_state()
  assert ev('log.length===2')
  ev('navigator.serviceWorker.ready.then(()=>true)')
- c.set_offline(True);t.reload();tap('History');assert ev('log.length===2');click('.close');tap('Boss');tap('Guild')
+ c.set_offline(True);t.reload();tap('History');assert ev('log.length===2');click('.close');click('#ambience')
+ t.wait_for_function('playing?.scene===0')
+ for name,num in [('Boss',2),('Guild',1)]:
+  tap(name); t.wait_for_function(f'playing?.scene==={num}')
+  tap('‹ Back to camp');t.wait_for_function('playing?.scene===0')
+ click('#ambience');assert ev('!playing')
  ev("""() => {
  const d=nowDay()
  const q=log[0]

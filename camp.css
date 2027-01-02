@@ -595,3 +595,53 @@ body.home {
   transform: translateX(-50%);
 }
 #clearing .audio[aria-pressed=true] {color: #ffdb80}
+
+#nav:empty {display:none}
+.home main {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#nav .campReturn {color:var(--gold);font-size:15px}
+#clearing .landmark span {
+  position:absolute;top:82%;left:50%;transform:translateX(-50%);
+  padding:4px 7px;background:#081127f5;color:#ffdf98;
+  font:14px/1 monospace;font-weight:700;
+  border:1px solid #caab6b;box-shadow:0 2px #060c1c;
+}
+#clearing .gate span {color:#ffb4ae;border-color:#c47876}
+#clearing .sleeping:before {
+  content:"z Z";border:none;top:-5%;right:5%;
+  font:bold 13px monospace;color:#fff4cb;
+  text-shadow:-1px -1px #081127,1px 1px #081127,1px -1px #081127,-1px 1px #081127;
+  animation:doze 3s steps(6) infinite;
+}
+@keyframes doze {50%{transform:translate(2px,-4px);opacity:.75}}
+@media(prefers-reduced-motion:reduce){#clearing .sleeping:before{animation:none}}
+
+.pass {
+  position:relative;aspect-ratio:400/380;background:#0b1024;
+  overflow:hidden; isolation:isolate;
+}
+.pass:before {
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:url(forest.webp) center/100% 100%;
+  image-rendering:pixelated;filter:brightness(.54) saturate(.72);
+}
+.pass:after {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 50% 9%,#d11e444f,transparent 43%),
+    linear-gradient(transparent 70%,#080d1e9e);
+}
+.pass svg {display:block;width:100%;height:auto}
+.pass span {position:absolute;font:12px Silk,monospace;padding:5px 8px;background:#080e1de8}
+.north {top:6%;left:5%;color:#ffb4b6}
+.south {bottom:4%;right:17%;color:#ffdc8c}
+#pursuer {filter:drop-shadow(0 0 6px #ff2847)}
+.scout {padding:18px 20px 0}
+.scout p {color:var(--pale);margin:6px 0}
+#clearing .litDoor:after{
+  content:"";position:absolute;left:50%;top:45%;width:5px;height:5px;
+  background:#fffbd1;box-shadow:0 0 6px 2px #ffd15e,0 0 15px 6px #ff962b;
+}
+#clearing .away canvas {filter:grayscale(.9)}
+#clearing[data-season="3"]:after {background:linear-gradient(#ffe8c329,transparent)}
+#clearing:is([data-season="4"],[data-season="5"],[data-season="6"]):after {
+  background:linear-gradient(#ffe38b26,#65ef9736);
+}

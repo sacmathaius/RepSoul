@@ -274,7 +274,7 @@ const places = [
     79,
     51,
     () => stage >= 4,
-    "Alan’s return will restore the hall. Your friends are already available under Guild.",
+    "Alan’s return will restore the hall. Your friends are already available across the Guild bridge.",
     "Your companions have returned to the hall.",
   ],
   [
@@ -644,19 +644,20 @@ function snow() {
   )
     return;
   const g = c.getContext("2d");
+  const rain = !!$("clearing") && [4,5].includes(monthAtCamp());
   let frame = 0;
   timer = setInterval(
     () => {
       if (document.hidden || modal.open) return;
       g.clearRect(0, 0, 480, 480);
-      g.fillStyle = "#ffffffaa";
+      g.fillStyle = rain ? "#c3ddff88" : "#ffffffaa";
       for (let i = 1; i < (profile.quality === "Full" ? 65 : 26); i++) {
         let w = (i % 3) + 1;
         g.fillRect(
           (i * 137 + frame * 0.4) % 480,
-          (i * i * 79 + frame * w * 0.44) % 480,
-          w,
-          w,
+          (i * i * 79 + frame * w * (rain ? 2 : 0.44)) % 480,
+          rain ? 1 : w,
+          rain ? 8 : w,
         );
       }
       frame++;
@@ -667,7 +668,7 @@ function snow() {
 function guild() {
   if (!tutorial)
     return (
-      realm("port") +
+      realm("port") + weeklyWatch() +
       '<div style="padding:20px">' +
       tag(crew ? "Your guild · " + crew.length : "Just you, for now") +
       "<h1>Emberhold</h1>" +
@@ -755,31 +756,7 @@ function guild() {
   );
 }
 function boss() {
-  if (!tutorial) {
-    const { live, title, month } = season();
-    return (
-      '<div class="king ' +
-      (done() ? "win" : "") +
-      '"><div class="kingbg" style="filter:hue-rotate(' +
-      month * 32 +
-      'deg)"></div><canvas id="enemy" width="96" height="80"></canvas><div class="stamp">' +
-      (live ? (done() ? "DEFEATED" : "GUILD RAID") : "INTERLUDE") +
-      "</div>" +
-      progress(
-        title,
-        hp() + " / " + maxHp() + " HP",
-        (hp() / maxHp()) * 100,
-        true,
-      ) +
-      '<div class="strip"><small>' +
-      esc(
-        lore[month - 1] ||
-          "The fire stays lit. The next winter begins in January.",
-      ) +
-      (raidBonus() ? " Ember bonus · " + raidBonus() + " damage." : "") +
-      " Each member’s weekly target deals 100 damage. Win once this month to earn a seal.</small></div>"
-    );
-  }
+  if (!tutorial) return threatMap();
   return (
     '<div class="king ' +
     (done() ? "win" : "") +
@@ -877,26 +854,16 @@ function render() {
   const home = !tutorial && page === 0;
   document.body.classList.toggle("home", home);
   $("hero").innerHTML = home ? camp() : [realm, guild, boss][page]();
-  $("nav").innerHTML = [tutorial ? "Realm" : "Camp", "Guild", "Boss"]
-    .map(
-      (n, i) =>
-        '<button aria-current="' +
-        (i === page) +
-        '" onclick="visit(' +
-        i +
-        ')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-        icons[i] +
-        '"/></svg>' +
-        n +
-        "</button>",
-    )
-    .join("");
+  $("nav").innerHTML = home || tutorial ? "" :
+    '<button class="campReturn" onclick="visit(0)">‹ Back to camp</button>';
   syncAmbience();
   if (home) return campPanel();
   if (!tutorial) {
     if (page < 2 && season().month < 4) snow();
-    if (page === 2) king();
-    return today();
+    if (page === 2) placeThreat();
+    $("panel").innerHTML = btn(draft ? "Resume workout" : "Start workout", "logForm()") +
+      (page === 2 ? btn("Read village notices","noticeBoard()",true) : btn("Camp companions","partyMenu()",true));
+    return;
   }
   if (page === 0) snow();
   if (page === 1) portraits();

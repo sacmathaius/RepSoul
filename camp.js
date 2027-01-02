@@ -46,6 +46,20 @@ const monthLabel = (m) =>
   new Date(2027, m - 1, 1).toLocaleString("en-CA", { month: "long" });
 const guests = () => (campDemo ? localParty : atFire());
 const snowMonth = (m) => m <= 3 || m >= 11;
+function recoveringToday() {
+  const today = nowDay();
+  return !draft && log.some(w => w.date === today);
+}
+// A suspended phone may resume after the player's chosen day boundary.
+function refreshRecovery() {
+  const seat = document.querySelector(".seat.self");
+  if (seat && !document.hidden && (seat.classList.contains("sleeping") !== recoveringToday() || $("clearing").dataset.day !== nowDay()))
+    render();
+}
+document.addEventListener("visibilitychange", refreshRecovery);
+window.addEventListener("pageshow", refreshRecovery);
+setInterval(refreshRecovery, 60000);
+
 function camp() {
   const month = monthAtCamp(),
     people = guests();
@@ -63,12 +77,12 @@ function camp() {
     [59, 69],
   ];
   const stops = [
-    [50, 8, "Chapter gate", "visit(2)"],
+    [50, 9, "Boss", "visit(2)", "gate"],
     [18, 24, "Recovery cabin", "recovery()"],
     [86, 52, "Training grounds", "trainFromCamp()"],
-    [14, 79, "Quest board", "journal()"],
-    [83, 83, "Blacksmith", "journal()"],
-    [79, 27, "Guild bridge", "visit(1)"],
+    [14, 79, "Notice board", "noticeBoard()"],
+    [83, 83, "Blacksmith", "journal()", "forge"],
+    [79, 27, "Guild", "visit(1)", "bridge"],
   ];
   return (
     '<div id="clearing"><canvas id="woods" width="200" height="164" aria-hidden="true"></canvas>' +
@@ -76,8 +90,8 @@ function camp() {
     '<button class="hearth" aria-label="Campfire and streak" onclick="recovery()"><i></i></button>' +
     stops
       .map(
-        ([x, y, label, action]) =>
-          '<button class="landmark" aria-label="' +
+        ([x, y, label, action, portal]) =>
+          '<button class="landmark ' + (portal || "") + '" aria-label="' +
           label +
           '" title="' +
           label +
@@ -87,16 +101,16 @@ function camp() {
           y +
           '%" onclick="' +
           action +
-          '"></button>',
+          '">' + (portal && portal !== 'forge' ? '<span>' + label + '</span>' : '') + '</button>',
       )
       .join("") +
     party
       .map(
         (p, i) =>
           '<button class="seat ' +
-          (i ? "" : "self") +
+          (i ? "" : recoveringToday() ? "self sleeping" : "self") +
           '" aria-label="' +
-          (i ? "View " + esc(p.nickname) : "My character") +
+          (i ? "View " + esc(p.nickname) : recoveringToday() ? "My character, sleeping" : "My character") +
           '" onclick="inspectSeat(' +
           i +
           ')" style="left:' +
@@ -218,6 +232,7 @@ function character() {
       "</p></div></div>" +
       progress("Experience", trained() * 100 + " XP", (trained() % 5) * 20) +
       [
+        ["Status", campStatus()],
         ["Gear", gear[p.gear || 0]],
         ["Streak", ember() + " days"],
         ["Training days", trained()],
@@ -248,7 +263,7 @@ function character() {
 function campPanel() {
   const days = weekDays(log.map((w) => w.date)),
     d = nowDay();
-  const title = draft
+  const title = campStatus()==="Away" ? "Welcome back" : recoveringToday() ? "Recovering" : draft
     ? "Battle in progress"
     : protectedDay(d)
       ? "Rest day"
@@ -257,7 +272,7 @@ function campPanel() {
         : log.length
           ? planName()
           : "The Awakening";
-  const hint = draft
+  const hint = recoveringToday() ? "Workout saved. Your character is resting by the fire." : draft
     ? "Your last set is saved. Pick up where you left off."
     : protectedDay(d)
       ? "Your flame is safe today."
@@ -311,6 +326,7 @@ function campPanel() {
     ) +
     '<div class="actions"><button onclick="showLog()">History</button><button onclick="recovery()">Recovery</button><button onclick="setup()">Plan</button></div>';
   paintCamp();
+  lightCamp();
 }
 function paintCamp() {
   const winter = snowMonth(monthAtCamp());
@@ -323,7 +339,7 @@ function paintCamp() {
         i === 1 || i === 3 || i === 5,
       ),
     );
-  if (winter) snow();
+  if (winter || [4,5].includes(monthAtCamp())) snow();
 }
 function drawCamper(el, index, flip) {
   const g = el.getContext("2d");
@@ -345,6 +361,29 @@ function drawCamper(el, index, flip) {
   function block(x, y, w, h, k) {
     g.fillStyle = palette[k];
     g.fillRect(x, y, w, h);
+  }
+  if (el.closest(".sleeping")) {
+    // A bedroll, pillow, closed eye and a quilt in the hero's class colours.
+    block(1,20,24,3,0);
+    block(0,16,11,5,0);
+    block(1,17,9,3,7);
+    block(2,11,10,8,0);
+    block(4,9,7,3,0);
+    block(4,13,7,5,1);
+    block(6,13,5,4,2);
+    block(7,15,3,1,0);
+    block(3,11,8,2,4);
+    block(4,11,5,1,5);
+    block(2,12,2,4,4);
+    block(11,14,10,7,0);
+    block(9,16,15,6,0);
+    block(10,17,13,4,4);
+    block(12,15,8,4,4);
+    block(12,15,7,1,5);
+    block(10,17,3,4,5);
+    block(20,17,2,3,5);
+    block(11,17,1,4,8);
+    return;
   }
   block(2, 21, 21, 3, 0);
   block(4, 18, 12, 4, 3);
@@ -428,3 +467,76 @@ function drawCrest() {
 }
 crestArt.onload = drawCrest;
 crestArt.src = "winter.png";
+
+// Calendar progression follows the same local reset as workouts.
+function threat() {
+  const date=nowDay(), {month,live}=season(date);
+  const days=new Date(+date.slice(0,4),month,0).getDate();
+  const start=month===3 && +date.slice(-2)>=14?14:1;
+  const end=month===3 && start===1?13:days;
+  const elapsed=+date.slice(-2)-start;
+  const ratio=live && !done()?elapsed/(end-start):0;
+  const reports=[
+    "Scouts found deep tracks below the northern gate.",
+    "The sentries heard iron scraping on the ridge.",
+    "The river ice cracked. Something crossed before dawn.",
+    "The watch fires have gone out along the lower road.",
+    "The last scout is inside the walls. Hold the line."
+  ];
+  return {ratio,report:!live?"The pass is quiet until January.":done()?"The road is clear. Your guild earned this seal.":reports[Math.min(4,Math.floor(elapsed/7))]};
+}
+function threatMap(){
+  const {ratio,report}=threat(), {live,month}=season();
+  const color=done()?"#7bf5bf":"#ff6066";
+  const path="M200 84 Q230 109 196 130 T190 175 Q208 190 184 210 T170 251 Q205 273 220 288 T202 336";
+  return '<div class="pass"><svg viewBox="0 0 400 380" aria-hidden="true">'+
+    '<path d="'+path+'" fill="none" stroke="#08091d" stroke-width="10"/>'+
+    '<path d="'+path+'" fill="none" stroke="#c2c5e0" stroke-dasharray="4 9" stroke-width="4"/>'+
+    '<path id="trail" d="'+path+'" fill="none" stroke="'+color+'" stroke-width="5" pathLength="100" stroke-dasharray="'+(ratio*100)+' 101"/>'+
+    (live&&!done()?'<g id="pursuer"><circle r="18" fill="#ff264d55"/><path d="M0 -11L11 0 0 11 -11 0Z" fill="#ff5663" stroke="#ffe3bf" stroke-width="3"/></g>':'')+
+    '<path d="M188 348L202 332 216 348V363H188Z" fill="#ffc45a" stroke="#291722" stroke-width="4"/></svg>'+
+    '<span class="north">North gate</span><span class="south">Camp</span></div>'+
+    '<div class="scout">'+tag("Scout report · Week of "+monday())+
+    '<h1>'+(done()?"Pass secured":live?"The approaching dark":"The long watch")+'</h1><p>'+report+'</p></div>'+
+    (live?progress("Guild damage",dealt()+" / "+maxHp(),100*dealt()/maxHp(),!done()):"")+
+    '<div class="strip"><small>Each weekly goal deals up to 100 damage. '+(live?"The trail advances with the date.":"Raids resume in January.")+'</small></div>';
+}
+function placeThreat(){
+  const path=$("trail"), marker=$("pursuer");
+  if(!path||!marker)return;
+  const p=path.getPointAtLength(path.getTotalLength()*threat().ratio);
+  marker.setAttribute("transform","translate("+p.x+" "+p.y+")");
+}
+function weeklyWatch(){
+  const members=team(), total=members.reduce((a,m)=>a+m.goal,0);
+  const count=members.reduce((a,m)=>a+Math.min(m.goal,m.days),0);
+  return progress(count===total?"Watch complete":"Weekly watch",count+" / "+total+" days",100*count/total)+
+    '<div class="strip"><small>Through '+shift(monday(),6)+' · Each player fills their own training days. Planned rest keeps your flame safe.</small></div>';
+}
+function noticeBoard(){
+  const trainedToday=log.some(w=>w.date===nowDay());
+  const task=trainedToday?"Done · 100 Souls for today’s training":protectedDay(nowDay())?"Rest day · Your flame is protected":"Train once today · 100 Souls";
+  popup("Village notices · "+nowDay(),"Notice board",tag("Today")+
+    "<p>"+task+"</p>"+weeklyWatch()+"<p>"+chapters[monthAtCamp()-1][1]+"</p>"+
+    tag("Scouts")+"<p>"+threat().report+"</p>"+btn("See the pass","visit(2)",true)+
+    btn("Guild challenge","visit(1)",true)+(online?btn("Friends & requests","companions()",true):"")+
+    btn("Equipment & rewards","journal()",true));
+}
+function campStatus() {
+  if(draft)return "Training";
+  if(recoveringToday())return "Recovering";
+  if(protectedDay(nowDay()))return "Resting";
+  if(log.length && log.every(w=>w.date<=shift(nowDay(),-8)))return "Away";
+  return "Ready";
+}
+function lightCamp(){
+  updateBadge();
+  const clearing=$("clearing");
+  const ratio=dealt()/maxHp();
+  for (const [key,lit] of [["forge",trained()>=3||ratio>=1/3],["bridge",ratio>=2/3],["gate",done()||ratio>=1]]) {
+    if(lit) clearing.querySelector("."+key)?.classList.add("litDoor");
+  }
+  if(campStatus()==="Away") clearing.querySelector(".self").classList.add("away");
+  clearing.dataset.season=monthAtCamp();
+  clearing.dataset.day=nowDay();
+}

@@ -35,3 +35,9 @@ The 897 exercise names and instructions come from [free-exercise-db](https://git
 Tap the cabin to rest, the gate for the boss, the bridge for guilds, the noticeboard or forge for rewards and the training rack to walk to the gym. The workout button skips the walk. Tap your own character for your profile. Graphics settings are in the RepSoul menu. Sound is optional and generated locally. Friend challenges and invitations are in-app prompts. The shared counter records consecutive days on which both people trained. No GPS or live weather is collected.
 
 The client detects the camp database schema when authenticated. Before the migration, existing guilds use date-only uploads for new logs. Older data still follows the original database policies. New friend and cloud features require both migrations. Account deletion is excluded. The QR renderer uses qrcode (QR-LICENSE.txt). Silkscreen is bundled under the Open Font License (SILKSCREEN-LICENSE.txt).
+
+## Living Camp release
+
+For a new project apply living.sql once after camp.sql. The existing production project already has this migration. Exact username discovery requires confirmed email, enabling friends and choosing a permanent handle. The inbox checks every minute while camp is visible, and on opening the inbox. A player can send up to 12 requests daily. A declined or cancelled request has a seven-day cooldown from sending. Accepting links still works without usernames.
+
+The gate opens the threat map. The trail and ambient volume advance with the encounter calendar. Shared training damage clears the pass. The bridge opens the weekly guild watch and the board shows daily, weekly and story updates. Recovery follows the training-day reset. The Guild and Boss recordings are original ambient mixes with no music. Camp audio is unchanged.
